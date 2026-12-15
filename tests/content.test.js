@@ -7,6 +7,7 @@ require(path.join(__dirname, '..', 'js', 'content', 'language.js'));
 require(path.join(__dirname, '..', 'js', 'content', 'patterns.js'));
 require(path.join(__dirname, '..', 'js', 'content', 'science.js'));
 require(path.join(__dirname, '..', 'js', 'content', 'logic.js'));
+require(path.join(__dirname, '..', 'js', 'content', 'extra.js'));
 
 const JP = globalThis.JP;
 const worlds = JP.WORLDS.map(w => w.id);
@@ -92,6 +93,55 @@ for (const w of worlds) {
       }
     }
   }
+}
+
+// paket materi tambahan (extra.js): semua dunia & band harus punya, hasilnya valid
+for (const w of worlds) {
+  for (const b of bands) {
+    if (!JP.hasExtra(w, b)) { errors.push('extra ' + w + '/' + b + ': tidak terdaftar'); continue; }
+    for (let tier = 1; tier <= 3; tier++) {
+      for (let i = 0; i < 150; i++) {
+        let q;
+        try {
+          q = JP.generateExtra(w, b, tier, Math.random);
+        } catch (e) {
+          errors.push('extra ' + w + '/' + b + '/t' + tier + ' gen threw: ' + e.message);
+          break;
+        }
+        checkQuestion(q, 'extra ' + w + '/' + b + '/t' + tier);
+        if (errors.length > 60) break;
+      }
+    }
+  }
+}
+
+// tantangan harian: deterministik per tanggal+band, 8 soal valid & unik, campuran beberapa dunia
+const seenDaily = {};
+for (const b of bands) {
+  seenDaily[b] = {};
+  for (const d of ['2026-12-15', '2026-12-16', '2027-01-01', '2027-06-30', '2028-02-29']) {
+    let set1, set2;
+    try {
+      set1 = JP.generateDaily(b, d, 8);
+      set2 = JP.generateDaily(b, d, 8);
+    } catch (e) {
+      errors.push('daily ' + b + '/' + d + ' threw: ' + e.message);
+      continue;
+    }
+    if (set1.length !== 8) errors.push('daily ' + b + '/' + d + ' length ' + set1.length);
+    const keys = new Set(set1.map(q => q.prompt + '|' + q.visual + '|' + q.options.map(o => o.label).sort().join('||')));
+    if (keys.size !== set1.length) errors.push('daily ' + b + '/' + d + ' has duplicate questions');
+    if (JSON.stringify(set1.map(q => q.prompt)) !== JSON.stringify(set2.map(q => q.prompt))) errors.push('daily ' + b + '/' + d + ' not deterministic');
+    const ws = new Set(set1.map(q => q.worldId));
+    if (ws.size < 4) errors.push('daily ' + b + '/' + d + ' only covers ' + ws.size + ' worlds');
+    set1.forEach((q, idx) => {
+      checkQuestion(q, 'daily ' + b + '/' + d + '/#' + idx);
+      if (!worlds.includes(q.worldId)) errors.push('daily ' + b + '/' + d + ' bad worldId ' + q.worldId);
+    });
+    seenDaily[b][d] = set1.map(q => q.prompt).join('||');
+  }
+  const uniq = new Set(Object.values(seenDaily[b]));
+  if (uniq.size !== Object.keys(seenDaily[b]).length) errors.push('daily ' + b + ': identical set across different dates');
 }
 
 console.log('Questions checked:', count, '| sessions generated:', totalSessions);

@@ -374,10 +374,20 @@
   /* ---------- registry ---------- */
 
   const REG = {};
+  const EXTRA = {};
 
   JP.register = function (worldId, band, fn) {
     REG[worldId] = REG[worldId] || {};
     REG[worldId][band] = fn;
+  };
+
+  JP.registerExtra = function (worldId, band, fn) {
+    EXTRA[worldId] = EXTRA[worldId] || {};
+    EXTRA[worldId][band] = fn;
+  };
+
+  JP.hasExtra = function (worldId, band) {
+    return !!(EXTRA[worldId] && EXTRA[worldId][band]);
   };
 
   JP.generateQuestion = function (worldId, band, mission, rng) {
@@ -386,17 +396,39 @@
     return gen(mission, rng || Math.random);
   };
 
-  JP.generateSession = function (worldId, band, mission, count, rng) {
+  JP.generateExtra = function (worldId, band, mission, rng) {
+    const gen = EXTRA[worldId] && EXTRA[worldId][band];
+    if (!gen) throw new Error('No extra generator for ' + worldId + '/' + band);
+    return gen(mission, rng || Math.random);
+  };
+
+  function qKey(q) {
+    return q.prompt + '|' + q.visual + '|' + q.options.map(function (o) { return o.label; }).sort().join('||');
+  }
+
+  JP.generateSession = function (worldId, band, mission, count, rng, opts) {
     count = count || 8;
     rng = rng || Math.random;
     const gen = REG[worldId] && REG[worldId][band];
     if (!gen) throw new Error('No generator for ' + worldId + '/' + band);
+    const extraGen = (opts && opts.noExtra) ? null : (EXTRA[worldId] && EXTRA[worldId][band]) || null;
+    const extraSlot = count <= 2 ? 0 : 1;
     const out = [];
     const seen = new Set();
     let guard = 0;
     while (out.length < count && guard++ < 600) {
-      const q = gen(mission, rng);
-      const key = q.prompt + '|' + q.visual + '|' + q.options.map(function (o) { return o.label; }).sort().join('||');
+      const slot = out.length;
+      let q = null;
+      if (extraGen && slot % 4 === extraSlot) {
+        for (let t = 0; t < 4 && !q; t++) {
+          try {
+            const cand = extraGen(mission, rng);
+            if (cand && !seen.has(qKey(cand))) q = cand;
+          } catch (e) { q = null; }
+        }
+      }
+      if (!q) q = gen(mission, rng);
+      const key = qKey(q);
       if (!seen.has(key)) {
         seen.add(key);
         out.push(q);
@@ -408,6 +440,45 @@
     return out;
   };
 
+  /* ---------- tantangan harian ---------- */
+
+  function hashStr(s) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  function seededRng(seed) {
+    let s = (seed >>> 0) || 1;
+    return function () {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  // Set soal khusus per tanggal (deterministik): campuran 5 dunia, 8 soal.
+  JP.generateDaily = function (band, dateKey, count) {
+    count = count || 8;
+    const rng = seededRng(hashStr('jp-daily|' + dateKey + '|' + band));
+    const wids = shuffle(WORLDS.map(function (w) { return w.id; }), rng);
+    const out = [];
+    wids.forEach(function (wid, i) {
+      const n = Math.floor(count / WORLDS.length) + (i < count % WORLDS.length ? 1 : 0);
+      if (n <= 0) return;
+      const tier = 1 + Math.floor(rng() * 3);
+      const qs = JP.generateSession(wid, band, tier, n, rng);
+      qs.forEach(function (q) {
+        q.worldId = wid;
+        q.tier = tier;
+        out.push(q);
+      });
+    });
+    return out;
+  };
+
   Object.assign(JP, {
     WORLDS: WORLDS,
     WORLD_MAP: WORLDS.reduce(function (acc, w) { acc[w.id] = w; return acc; }, {}),
@@ -416,6 +487,8 @@
     MISSION_NAMES: MISSION_NAMES,
     bandForAge: bandForAge,
     worldById: worldById,
+    hashStr: hashStr,
+    seededRng: seededRng,
     O: O,
     Q: Q,
     choiceQ: choiceQ,

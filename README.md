@@ -25,27 +25,52 @@ Semua materi dalam Bahasa Indonesia, satu-satunya halaman yang perlu di-host ada
 - C — **Penjelajah** (9–11 tahun)
 - D — **Juara** (12–15 tahun)
 
-**Alur anak:** Profil → Beranda ("Mulai Misi" langsung ke misi berikutnya) → Peta Dunia (3 misi: Pemanasan → Latihan → Tantangan; misi berikutnya terbuka setelah misi sebelumnya selesai) → 8 soal dengan umpan balik langsung + penjelasan ("Belum tepat" tidak menghakimi, jawaban benar selalu ditunjukkan) → Hasil (bintang, skor, lencana, **Tantangan di Dunia Nyata**) → kembali bermain atau istirahat.
+**Alur anak:** Layar **Pilih Pemain** (muncul saat aplikasi dibuka ulang jika ada 2 anak atau lebih) → Beranda ("Mulai Misi" langsung ke misi berikutnya, plus kartu **Tantangan Harian** dan **Kartu Jagoan**) → Peta Dunia (3 misi: Pemanasan → Latihan → Tantangan; misi berikutnya terbuka setelah misi sebelumnya selesai) → 8 soal pertarungan dengan umpan balik langsung + penjelasan ("Belum tepat" tidak menghakimi, jawaban benar selalu ditunjukkan) → Hasil (bintang, skor, lencana, XP & level Kiko, **Tantangan di Dunia Nyata**) → kembali bermain atau istirahat.
+
+**Pilih Pemain & avatar jagoan:**
+
+- Setiap anak bisa memilih avatar emoji atau salah satu dari **6 avatar jagoan orisinal** bergaya pahlawan (Ksatria Cahaya, Robot Baja, Petir, Api, Bintang, Daun) — digambar sebagai SVG di dalam aplikasi, bukan karakter berlisensi pihak lain.
+- Jika ada 2 anak atau lebih, membuka ulang aplikasi menampilkan layar "Siapa yang mau bermain?" berisi kartu tiap anak (usia, band, bintang, sisa waktu hari ini). Di beranda juga ada tombol 👥 untuk ganti pemain kapan saja. Anak kecil cukup menekan gambarnya sendiri — tidak perlu mengetik nama.
+- Profil, progres, waktu bermain, level Kiko, kartu, dan rekor harian disimpan terpisah per anak.
+
+**Mode Pertarungan "Petualangan Kiko" (semua usia & semua dunia):**
+
+- Setiap sesi misi/Tantangan Harian adalah duel melawan musuh (mis. Si Acak, Raksasa Malas, Naga Angka — menyesuaikan dunia dan tingkat misi). Musuh punya bilah HP 100.
+- Jawaban benar = serangan −15; **3 jawaban benar berturut-turut** (kombo ×3, ×6, …) memicu **Serangan Kilat ⚡** (−40). Jawaban salah tidak mengurangi nyawa/nyawa anak — musuh hanya "menahan serangan" dan kombo kembali ke nol; penjelasan jawaban tetap ditampilkan.
+- Setiap soal benar memberi **XP** (+10 per jawaban benar, +20 jika 3 bintang, +15 jika musuh kalah, +5 jika kombo terbaik ≥3). Kiko naik level tiap 100 XP dengan gelar bertahap: Penjelajah Baru → Pemberani → Petarung Tangguh → Ksatria Cahaya → Penjaga Dunia → Master Jelajah. Level & XP tampil di beranda; naik level memunculkan banner khusus di layar hasil.
+
+**Kartu Jagoan (mulai usia 7 tahun / band B–D):**
+
+- Terinspirasi permainan kartu strategi: 9 kartu (Kiko si Rubah, Ksatria Cahaya, Robot Baja, Naga Angka, Rusa Alam, Elang Kata, Kucing Pola, Burung Hantu Logika, Ratu Bintang) yang **terkumpul dari jumlah bintang** yang diraih anak (0 sampai 27 bintang).
+- Anak memilih **3 kartu** untuk pasukan. Kartu dengan label (tag) sama membentuk **sinergi**: 2 kartu satu tag = +5, 3 kartu satu tag = +10 (mis. Petualang ×3 + Cahaya ×2 = +15). Bonus serangan hanya berlaku saat pasukan berisi tepat 3 kartu, dan ditambahkan ke setiap serangan dasar di misi maupun Tantangan Harian (15 → 30 untuk +15). Tanpa sinergi pun pasukan tetap sah (bonus +0).
+- Untuk usia 5–6 tahun (band A) menu ini disembunyikan — beranda lebih sederhana dan permainan fokus pada pengenalan angka/huruf.
+
+**Tantangan Harian:**
+
+- Setiap hari tersedia 1 set **8 soal campuran** dari kelima dunia dengan porsi seimbang, ditentukan oleh tanggal + band anak (bukan acak tiap buka) sehingga **soal hari itu sama** walau dibuka ulang atau keluar-masuk, dan berbeda untuk tiap anak sesuai usianya.
+- Ada musuh harian khusus (mis. Raja Harian, Naga Harian). Rekor terbaik hari itu (jumlah benar & bintang) disimpan per anak dan ditampilkan di kartu beranda ("Hari ini: 8/8 benar • ⭐ 3 bintang"); besok otomatis mulai lagi. Tidak ada streak/hukuman — ini hanya latihan campuran yang menyenangkan.
+
+**Bank soal tambahan:** selain bank inti, ada paket **soal ekstra** (`js/content/extra.js`, 20 jenis generator) yang diselipkan otomatis ke sesi misi dan dipakai di Tantangan Harian — teka-teki angka, diskon & proporsi, sapaan bahasa, cloze, fakta vs opini, bangun ruang, wujud zat, logika hari & dua syarat, urutan peringkat, dan lainnya.
 
 **Mekanisme agar tidak kecanduan HP/YouTube:**
 
 - **Batas waktu bermain harian** (bawaan 20 menit, bisa 10/15/20/30/45 menit di area orang tua). Saat habis, muncul layar istirahat yang tenang berisi ide kegiatan offline (minum air, bantu rapikan mainan, gambar, dst.) — tidak ada tombol "main terus".
 - Tidak ada iklan, tidak ada tautan keluar, tidak ada video, tidak ada pembelian.
 - Tidak ada *streak* yang memaksa, tidak ada notifikasi push, tidak ada data yang dikirim ke mana pun.
-- Anak tidak bisa lanjut bermain sendiri setelah waktu habis: semua rute (`#/home`, `#/dunia`, `#/misi`) dialihkan ke layar istirahat sampai orang tua memberi bonus +10 menit (atau besok tiba).
+- Anak tidak bisa lanjut bermain sendiri setelah waktu habis: semua rute (`#/home`, `#/dunia`, `#/misi`, `#/harian`, `#/kartu`, `#/pemain`) dialihkan ke layar istirahat sampai orang tua memberi bonus +10 menit (atau besok tiba).
 - Setiap misi selesai, anak mendapat tantangan nyata di dunia luar (hitung sendok, cari benda berbentuk lingkaran, dst.) supaya belajar tidak berhenti di layar.
 - Tiap soal berhenti menunggu anak menekan "Lanjut →" (tidak auto-advance), memberi waktu membaca penjelasan.
 
 **Area orang tua (dikunci gerbang perkalian):**
 
-- Ringkasan hari ini per anak: menit terpakai / batas, jumlah soal, jawaban benar, bintang & lencana.
+- Ringkasan hari ini per anak: menit terpakai / batas, jumlah soal, jawaban benar, bintang, lencana, dan level Kiko.
 - Grafik aktivitas 7 hari terakhir (menit per hari).
 - Atur batas bermain harian, tombol bonus **+10 menit** untuk hari ini.
 - Nyalakan/matikan suara bacaan (usia 5–8) dan efek suara.
-- Kelola profil anak (tambah, jadikan aktif, hapus dengan konfirmasi dua langkah — minimal satu profil harus ada).
+- Kelola profil anak (tambah dengan pilihan avatar emoji/jagoan, jadikan aktif, hapus dengan konfirmasi dua langkah — minimal satu profil harus ada).
 - Hapus semua data (konfirmasi dua langkah) untuk memulai dari awal di perangkat itu.
 
-**Data & privasi:** semua progres (profil, bintang, menit bermain, statistik) disimpan di `localStorage` browser perangkat itu saja. Tidak ada akun, server, analytics, atau cookie.
+**Data & privasi:** semua progres (profil, bintang, menit bermain, statistik, XP/level Kiko, kartu & pasukan, rekor Tantangan Harian) disimpan di `localStorage` browser perangkat itu saja. Tidak ada akun, server, analytics, atau cookie.
 
 ---
 
@@ -57,13 +82,14 @@ manifest.webmanifest       Metadata PWA (nama, ikon, warna)
 sw.js                      Service worker untuk mode offline
 .githooks/pre-commit       Hook git: naikkan versi cache sw.js otomatis saat file aplikasi di-commit
 css/styles.css             Semua gaya tampilan
-js/app.js                  Logika aplikasi (rute, sesi, timer, suara, konfeti, orang tua)
-js/content/core.js         Mesin soal, registry generator, builder visual (SVG bentuk, dll.)
+js/app.js                  Logika aplikasi (rute, sesi, timer, suara, konfeti, orang tua, pertarungan, kartu, tantangan harian)
+js/content/core.js         Mesin soal, registry generator, builder visual (SVG bentuk, dll.), sesi & Tantangan Harian
 js/content/numbers.js      Generator soal Negeri Angka (band A–D)
 js/content/language.js     Generator soal Hutan Kata
 js/content/patterns.js     Generator soal Bukit Pola
 js/content/science.js      Generator soal Danau Alam
 js/content/logic.js        Generator soal Gua Logika
+js/content/extra.js        Paket soal ekstra (20 generator tambahan) yang diselipkan ke sesi misi & Tantangan Harian
 assets/                    Maskot Kiko (kiko.webp) + ikon PNG 32/180/192/512
 fonts/                     Font Fredoka & Nunito (lisensi OFL disertakan)
 tests/content.test.js      Uji validasi seluruh bank soal (Node, tanpa browser)
@@ -72,7 +98,7 @@ tests/shots/               Tangkapan layar hasil uji e2e
 vibe_images/               Gambar referensi awal (tidak dipakai aplikasi — boleh dihapus)
 ```
 
-Total ukuran yang perlu di-host (tanpa `tests/` dan `vibe_images/`): ± 920 KB.
+Total ukuran yang perlu di-host (tanpa `tests/` dan `vibe_images/`): ± 975 KB.
 
 ---
 
@@ -81,7 +107,7 @@ Total ukuran yang perlu di-host (tanpa `tests/` dan `vibe_images/`): ± 920 KB.
 Ketikan perintah berikut di **Command Prompt / PowerShell / Git Bash** (siap copy-paste):
 
 ```bash
-cd "C:\Users\USER\Documents\Qoder\2026-12-15\06b70829"
+cd "C:\xampp\htdocs\child-game"
 npx serve .
 ```
 
@@ -92,7 +118,7 @@ Cara paling sederhana tanpa server: **klik dua kali `index.html`** dan buka deng
 Alternatif server lokal:
 
 ```bash
-cd "C:\Users\USER\Documents\Qoder\2026-12-15\06b70829"
+cd "C:\xampp\htdocs\child-game"
 python -m http.server 8080
 ```
 
@@ -101,13 +127,13 @@ python -m http.server 8080
 ### Menjalankan uji otomatis
 
 ```bash
-cd "C:\Users\USER\Documents\Qoder\2026-12-15\06b70829"
+cd "C:\xampp\htdocs\child-game"
 node tests/content.test.js
 node tests/e2e.js
 ```
 
-- `content.test.js` memvalidasi isi semua soal (prompt, penjelasan, teks suara, jumlah & keunikan opsi, pengecekan teks rusak seperti `undefined`/`NaN`, sesi 8 soal unik, determinisme dengan seed).
-- `e2e.js` menjalankan Edge headless: onboarding → beranda → peta dunia → menjawab salah/benar (klik & keyboard) → hasil & bintang → lencana → kunci/buka misi → batas waktu habis → layar istirahat → gerbang & dasbor orang tua (tambah/aktifkan/hapus anak, bonus, reset) → service worker → **reload saat offline** → tampilan desktop/tablet/HP kecil → `file://`. Tangkapan layar tersimpan di `tests/shots/`.
+- `content.test.js` memvalidasi isi semua soal inti + paket ekstra (prompt, penjelasan, teks suara, jumlah & keunikan opsi, pengecekan teks rusak seperti `undefined`/`NaN`, sesi 8 soal unik, determinisme dengan seed) serta Tantangan Harian (8 soal unik, deterministik per tanggal, campuran ≥4 dunia, berbeda antar tanggal).
+- `e2e.js` menjalankan Edge headless: onboarding → beranda → peta dunia → menjawab salah/benar (klik & keyboard) → hasil & bintang → lencana → kunci/buka misi → batas waktu habis → layar istirahat → gerbang & dasbor orang tua (tambah/aktifkan/hapus anak, bonus, reset) → service worker → **reload saat offline** → tampilan desktop/tablet/HP kecil → `file://` → **pilih pemain & avatar jagoan** → **pertarungan (HP musuh, kombo, Serangan Kilat, musuh kalah, XP & level)** → **Kartu Jagoan (kunci bintang, sinergi, bonus serangan, tersembunyi untuk band A)** → **Tantangan Harian (deterministik, rekor tersimpan, naik level)** → tampilan desktop layar baru. Tangkapan layar tersimpan di `tests/shots/`.
 
 ---
 
@@ -118,7 +144,7 @@ Aplikasi ini murni file statis (tanpa backend), jadi cocok dengan hosting statis
 ### A. Netlify Drop — paling cepat, tanpa akun teknis (disarankan untuk coba-coba)
 
 1. Buka `https://app.netlify.com/drop` di browser komputer.
-2. Seret-lepas (drag & drop) **folder proyek** `C:\Users\USER\Documents\Qoder\2026-12-15\06b70829` ke kotak yang tersedia.
+2. Seret-lepas (drag & drop) **folder proyek** `C:\xampp\htdocs\child-game` ke kotak yang tersedia.
 3. Tunggu selesai; Netlify memberi alamat `https://<nama-acak>.netlify.app` yang langsung aktif dengan HTTPS.
 4. Login (gratis, bisa pakai Google/GitHub) bila ingin mengganti nama situs atau mengunggah ulang versi baru.
 
@@ -129,7 +155,7 @@ Opsi 1 (lewat web): buka `https://dash.cloudflare.com` → menu **Workers & Page
 Opsi 2 (lewat terminal, dari folder proyek):
 
 ```bash
-cd "C:\Users\USER\Documents\Qoder\2026-12-15\06b70829"
+cd "C:\xampp\htdocs\child-game"
 npx wrangler pages deploy . --project-name=jelajah-pintar
 ```
 
@@ -145,7 +171,7 @@ npx wrangler pages deploy . --project-name=jelajah-pintar
 ### D. Vercel
 
 ```bash
-cd "C:\Users\USER\Documents\Qoder\2026-12-15\06b70829"
+cd "C:\xampp\htdocs\child-game"
 npx vercel --prod
 ```
 
@@ -170,7 +196,9 @@ Tips untuk orang tua: pasang di HP khusus anak atau mode "layar utama" agar ikon
 ## 6. Catatan & batasan yang perlu diketahui
 
 - **Suara bacaan** memakai Web Speech API browser. Jika perangkat tidak punya suara bahasa Indonesia (mis. sebagian Android tanpa paket TTS Indonesia), soal tetap tampil normal — hanya dibacakan dengan suara bawaan atau tidak berbunyi. Tombol "🔊 Dengarkan" selalu tersedia di setiap soal.
-- **Batas waktu dihitung saat anak berada di layar misi** (bukan saat di beranda, hasil, atau istirahat), dicatat per anak per hari secara lokal. Menutup paksa aplikasi tidak mereset waktu.
+- **Batas waktu dihitung saat anak berada di layar misi, Tantangan Harian, peta dunia, kartu, atau beranda** (bukan saat di layar hasil, pilih pemain, atau istirahat), dicatat per anak per hari secara lokal. Menutup paksa aplikasi tidak mereset waktu.
+- **Avatar jagoan & karakter kartu** (Ksatria Cahaya, Robot Baja, dst.) adalah desain orisinal berbentuk SVG sederhana di dalam kode — tidak ada aset atau karakter berlisensi perusahaan lain (mis. Ultraman, Mobile Legends, Magic Chess) yang dipakai. Istilah "Kartu Jagoan" dan mekanik sinergi/pasukan dibuat sendiri sebagai pengenalan strategi untuk anak.
+- **Tantangan Harian mengikuti tanggal perangkat**; mengganti tanggal perangkat akan mengganti set soal hariannya.
 - **Data tersimpan per browser/perangkat.** Membuka dari browser lain atau HP lain akan mulai dari profil kosong. Membersihkan data browser menghapus progres. Belum ada sinkronisasi antarperangkat.
 - **Jam dihitung dari jam perangkat**; jika tanggal perangkat diubah, reset harian waktu bermain mengikuti tanggal perangkat.
 - Gerbang orang tua (perkalian 1 angka) berfungsi mencegah anak kecil masuk, bukan sistem keamanan sungguhan.
