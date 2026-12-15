@@ -375,6 +375,7 @@
 
   const REG = {};
   const EXTRA = {};
+  const GAMES = {};
 
   JP.register = function (worldId, band, fn) {
     REG[worldId] = REG[worldId] || {};
@@ -390,6 +391,21 @@
     return !!(EXTRA[worldId] && EXTRA[worldId][band]);
   };
 
+  JP.registerGame = function (worldId, band, fn) {
+    GAMES[worldId] = GAMES[worldId] || {};
+    GAMES[worldId][band] = fn;
+  };
+
+  JP.hasGame = function (worldId, band) {
+    return !!(GAMES[worldId] && GAMES[worldId][band]);
+  };
+
+  JP.generateGame = function (worldId, band, mission, rng) {
+    const gen = GAMES[worldId] && GAMES[worldId][band];
+    if (!gen) throw new Error('No game generator for ' + worldId + '/' + band);
+    return gen(mission, rng || Math.random);
+  };
+
   JP.generateQuestion = function (worldId, band, mission, rng) {
     const gen = REG[worldId] && REG[worldId][band];
     if (!gen) throw new Error('No generator for ' + worldId + '/' + band);
@@ -402,7 +418,38 @@
     return gen(mission, rng || Math.random);
   };
 
+  // Soal interaksi: kind 'game' (bukan pilihan ganda)
+  JP.gameQ = function (spec) {
+    if (!spec || !spec.prompt) throw new Error('Game question needs a prompt');
+    const out = {
+      kind: 'game',
+      game: spec.game,
+      prompt: spec.prompt,
+      speak: spec.speak || spec.prompt,
+      explain: spec.explain || '',
+      explainSpeak: spec.explainSpeak || spec.explain || ''
+    };
+    if (spec.game === 'sort') {
+      if (!Array.isArray(spec.tiles) || spec.tiles.length < 3) throw new Error('sort needs >= 3 tiles: ' + spec.prompt);
+      out.tiles = spec.tiles.map(normOpt);
+      out.hint = spec.hint || 'Seret kartu ke kotak urutan dari kiri ke kanan, atau ketuk kartu lalu ketuk kotaknya.';
+    } else if (spec.game === 'match') {
+      if (!Array.isArray(spec.pairs) || spec.pairs.length < 2) throw new Error('match needs >= 2 pairs: ' + spec.prompt);
+      out.pairs = spec.pairs.map(function (p) {
+        if (!p || !p.left || !p.right) throw new Error('match pair invalid: ' + spec.prompt);
+        return { left: normOpt(p.left), right: normOpt(p.right) };
+      });
+      out.hint = spec.hint || 'Ketuk gambar di kiri, lalu ketuk pasangannya di kanan.';
+    } else {
+      throw new Error('Unknown game type: ' + spec.game);
+    }
+    return out;
+  };
+
   function qKey(q) {
+    if (q.kind === 'game') {
+      return 'game|' + q.game + '|' + q.prompt + '|' + (q.tiles ? q.tiles.map(function (t) { return t.label; }).join('||') : q.pairs.map(function (p) { return p.left.label + '=' + p.right.label; }).join('||'));
+    }
     return q.prompt + '|' + q.visual + '|' + q.options.map(function (o) { return o.label; }).sort().join('||');
   }
 
@@ -412,14 +459,22 @@
     const gen = REG[worldId] && REG[worldId][band];
     if (!gen) throw new Error('No generator for ' + worldId + '/' + band);
     const extraGen = (opts && opts.noExtra) ? null : (EXTRA[worldId] && EXTRA[worldId][band]) || null;
+    const gameGen = (opts && opts.noGames) ? null : (GAMES[worldId] && GAMES[worldId][band]) || null;
     const extraSlot = count <= 2 ? 0 : 1;
+    const gameSlot = count >= 4 ? 3 : -1;
     const out = [];
     const seen = new Set();
     let guard = 0;
     while (out.length < count && guard++ < 600) {
       const slot = out.length;
       let q = null;
-      if (extraGen && slot % 4 === extraSlot) {
+      if (gameGen && slot === gameSlot) {
+        try {
+          const cand = gameGen(mission, rng);
+          if (cand && !seen.has(qKey(cand))) q = cand;
+        } catch (e) { q = null; }
+      }
+      if (!q && extraGen && slot % 4 === extraSlot) {
         for (let t = 0; t < 4 && !q; t++) {
           try {
             const cand = extraGen(mission, rng);
@@ -491,6 +546,7 @@
     seededRng: seededRng,
     O: O,
     Q: Q,
+    gameQ: JP.gameQ,
     choiceQ: choiceQ,
     staticQ: staticQ,
     pickPool: pickPool,

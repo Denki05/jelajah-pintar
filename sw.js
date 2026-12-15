@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'jelajah-pintar-v3';
+const CACHE = 'jelajah-pintar-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -13,6 +13,7 @@ const ASSETS = [
   './js/content/science.js',
   './js/content/logic.js',
   './js/content/extra.js',
+  './js/content/games.js',
   './js/app.js',
   './assets/kiko.webp',
   './assets/icon-32.png',

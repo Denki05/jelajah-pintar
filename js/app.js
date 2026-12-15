@@ -92,6 +92,61 @@
     'Bacakan satu halaman buku cerita kesayanganmu.'
   ];
 
+  var PRAISE_OK = ['Hebat, benar!', 'Keren, tepat sekali!', 'Wah, pintar!', 'Mantap, benar!', 'Yeay, benar!', 'Bagus banget!'];
+  var PRAISE_WRONG = ['Belum tepat.', 'Hampir! Ayo ingat lagi.', 'Belum pas, tapi jangan menyerah.', 'Sedikit lagi!'];
+
+  var STICKER_INFO = {
+    numbers: [{ e: '🔢', n: 'Jurus Angka Pertama' }, { e: '🧮', n: 'Ahli Hitung Cepat' }, { e: '🏆', n: 'Juara Angka' }],
+    language: [{ e: '🔤', n: 'Sahabat Huruf' }, { e: '📚', n: 'Pembaca Hebat' }, { e: '✍️', n: 'Jagoan Kata' }],
+    patterns: [{ e: '🧩', n: 'Pencari Pola' }, { e: '🔷', n: 'Penakluk Bentuk' }, { e: '📐', n: 'Master Pola' }],
+    science: [{ e: '🌿', n: 'Sahabat Alam' }, { e: '🦋', n: 'Penjelajah Alam' }, { e: '🔬', n: 'Ilmuwan Cilik' }],
+    logic: [{ e: '🧠', n: 'Pemikir Cerdas' }, { e: '🕵️', n: 'Detektif Kilat' }, { e: '💡', n: 'Ahli Logika' }]
+  };
+  var STICKERS = [];
+  JP.WORLDS.forEach(function (w) {
+    [1, 2, 3].forEach(function (t) {
+      var info = STICKER_INFO[w.id][t - 1];
+      STICKERS.push({ id: w.id + '-' + t, worldId: w.id, tier: t, e: info.e, name: info.n });
+    });
+  });
+
+  var ACCESSORIES = [
+    { lv: 2, e: '🎩', name: 'Topi Petualang' },
+    { lv: 3, e: '🧣', name: 'Syal Hangat' },
+    { lv: 4, e: '🧥', name: 'Jubah Petualang' },
+    { lv: 5, e: '👑', name: 'Mahkota Kilau' },
+    { lv: 6, e: '✨', name: 'Aura Bintang' }
+  ];
+
+  var MISSION_STORIES = {
+    numbers: [
+      '{e} mencuri angka-angka di gerbang Negeri Angka. Kalahkan dia dengan jawaban benar!',
+      '{e} mengacak hitungan di jembatan angka. Bantu Kiko merapikannya!',
+      '{e} menantangmu berduel di puncak Negeri Angka. Tunjukkan kamu jago berhitung!'
+    ],
+    language: [
+      '{e} menyembunyikan huruf di Hutan Kata. Bantu Kiko menemukannya!',
+      '{e} menukar-nukar kata di jalan hutan. Perbaiki bersama Kiko, yuk!',
+      '{e} menantangmu membaca di jantung Hutan Kata. Tunjukkan kamu jagoan kata!'
+    ],
+    patterns: [
+      '{e} mengacaukan pola batu di Bukit Pola. Susun lagi bersama Kiko!',
+      '{e} memutar-mutar bentuk di tangga bukit. Tunjukkan matamu teliti!',
+      '{e} menantangmu di puncak Bukit Pola. Pecahkan polanya dan kalahkan dia!'
+    ],
+    science: [
+      '{e} membuat daun-daun kering di Danau Alam. Bantu Kiko menyegarkannya!',
+      '{e} menerbangkan semua sarang di tepi danau. Kembalikan dengan jawaban benar!',
+      '{e} menantangmu di tengah Danau Alam. Tunjukkan kamu sahabat alam!'
+    ],
+    logic: [
+      '{e} mengaduk teka-teki di mulut Gua Logika. Kalahkan dia bersama Kiko!',
+      '{e} membuat urutan sulit ditebak di lorong gua. Gunakan akal cerdikmu!',
+      '{e} menantangmu di ruang terdalam Gua Logika. Pecahkan teka-tekinya!'
+    ]
+  };
+  var DAILY_STORY = '{e} membawa 8 soal campuran dari lima dunia. Kalahkan dia hari ini!';
+
   /* ---------- state ---------- */
 
   function defaultState() {
@@ -236,13 +291,42 @@
   function heroLevelInfo(childId) {
     var xp = Math.floor(heroProg(childId).xp);
     var level = 1 + Math.floor(xp / XP_PER_LEVEL);
+    var gear = ACCESSORIES.filter(function (a) { return level >= a.lv; });
+    var nextGear = null;
+    for (var i = 0; i < ACCESSORIES.length; i++) {
+      if (level < ACCESSORIES[i].lv) { nextGear = ACCESSORIES[i]; break; }
+    }
     return {
       xp: xp,
       level: level,
       title: HERO_TITLES[Math.min(level - 1, HERO_TITLES.length - 1)],
       into: xp % XP_PER_LEVEL,
-      need: XP_PER_LEVEL
+      need: XP_PER_LEVEL,
+      gear: gear,
+      nextGear: nextGear
     };
+  }
+
+  /* ---------- Album Stiker ---------- */
+
+  function stickerState(childId, band) {
+    var list = STICKERS.map(function (st) {
+      var p = missionProg(childId, band, st.worldId, st.tier);
+      return { id: st.id, worldId: st.worldId, tier: st.tier, e: st.e, name: st.name, owned: !!(p && p.stars >= 1) };
+    });
+    var owned = list.filter(function (x) { return x.owned; }).length;
+    return { list: list, owned: owned, total: list.length };
+  }
+
+  function storyFor(s) {
+    var e = s.enemy ? s.enemy.n : 'Musuh';
+    var raw;
+    if (s.daily) raw = DAILY_STORY;
+    else {
+      var list = MISSION_STORIES[s.worldId] || MISSION_STORIES.numbers;
+      raw = list[Math.min(list.length - 1, Math.max(0, (s.tier || 1) - 1))];
+    }
+    return raw.replace(/\{e\}/g, e);
   }
 
   /* ---------- Kartu Jagoan ---------- */
@@ -543,7 +627,10 @@
     pickedAvatar: AVATARS[0],
     addAvatar: null,
     lastRoute: null,
-    freshLoad: true
+    freshLoad: true,
+    game: null,
+    tick: 0,
+    skipSortClick: 0
   };
 
   function currentRoute() { return (location.hash || '').replace(/^#\/?/, ''); }
@@ -649,6 +736,11 @@
     var heroInfo = heroLevelInfo(c.id);
     var rec = dailyRec(c.id);
     var sq = band === 'A' ? null : squadState(c.id, band);
+    var alb = stickerState(c.id, band);
+    var gearHtml = '<span class="kiko-gear" aria-label="Aksesori Kiko">' +
+      heroInfo.gear.map(function (a) { return '<span class="gear-chip is-on" title="Aksesori Kiko">' + a.e + ' ' + esc(a.name) + '</span>'; }).join('') +
+      (heroInfo.nextGear ? '<span class="gear-chip is-locked">🔒 Lv ' + heroInfo.nextGear.lv + ': ' + heroInfo.nextGear.e + ' ' + esc(heroInfo.nextGear.name) + '</span>' : '') +
+    '</span>';
     var cards = JP.WORLDS.map(function (w) {
       var ws = worldStars(c.id, band, w.id);
       var badge = worldDone(c.id, band, w.id);
@@ -686,6 +778,16 @@
         '</button>';
     }
 
+    var albumCard =
+      '<button type="button" class="album-card" data-action="open-album">' +
+        '<span class="album-card__icon" aria-hidden="true">📒</span>' +
+        '<span class="album-card__body">' +
+          '<strong>Album Stiker</strong>' +
+          '<small>' + alb.owned + '/' + alb.total + ' stiker terkumpul' + (alb.owned ? '' : ' • yuk kumpulkan!') + '</small>' +
+        '</span>' +
+        '<span class="album-card__cta">Lihat →</span>' +
+      '</button>';
+
     app.innerHTML =
       '<header class="topbar">' +
         '<div class="who">' +
@@ -713,11 +815,12 @@
               '<span class="hero-level__label">🦸 Lv <b>' + heroInfo.level + '</b> • ' + heroInfo.title + '</span>' +
               '<span class="xp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + heroInfo.need + '" aria-valuenow="' + heroInfo.into + '" aria-label="Kemajuan level Kiko"><span class="xp-bar__fill" style="width:' + Math.round(heroInfo.into / heroInfo.need * 100) + '%"></span></span>' +
               '<small>' + heroInfo.into + '/' + heroInfo.need + ' XP menuju level ' + (heroInfo.level + 1) + '</small>' +
+              gearHtml +
             '</div>' +
           '</div>' +
           '<img class="hero-mascot" src="assets/kiko.webp" alt="Kiko si rubah kecil" width="220" height="220">' +
         '</section>' +
-        '<div class="home-features' + (sq ? '' : ' home-features--single') + '">' + dailyCard + squadCard + '</div>' +
+        '<div class="home-features' + (sq ? '' : ' home-features--two') + '">' + dailyCard + squadCard + albumCard + '</div>' +
         '<h2 class="section-title">Pilih Dunia</h2>' +
         '<div class="home-worlds world-grid">' + cards + '</div>' +
         '<p class="foot-note">Tanpa iklan • Tanpa pelacakan • Data tersimpan di perangkat ini</p>' +
@@ -820,19 +923,103 @@
     '</div>';
   }
 
+  /* ---------- seret & cocokkan ---------- */
+
+  function seedRng(seedStr) {
+    var s = JP.hashStr(seedStr) % 2147483647;
+    if (s <= 0) s += 2147483646;
+    return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  }
+
+  function shuffledIdx(n, seedStr) {
+    var rng = seedRng(seedStr);
+    var arr = [];
+    for (var i = 0; i < n; i++) arr.push(i);
+    for (var j = n - 1; j > 0; j--) {
+      var k = Math.floor(rng() * (j + 1));
+      var t = arr[j]; arr[j] = arr[k]; arr[k] = t;
+    }
+    if (n > 1 && arr.every(function (v, idx) { return v === idx; })) arr.push(arr.shift());
+    return arr;
+  }
+
+  function qSeed(q) {
+    if (q.kind === 'game' && q.game === 'sort') return 'sort|' + q.prompt + '|' + q.tiles.map(function (t) { return t.label; }).join(',');
+    if (q.kind === 'game' && q.game === 'match') return 'match|' + q.prompt + '|' + q.pairs.map(function (p) { return p.left.label + '=' + p.right.label; }).join(',');
+    return q.prompt || '';
+  }
+
+  function ensureGameState(s) {
+    var q = s.questions[s.idx];
+    if (!q || q.kind !== 'game') { runtime.game = null; return null; }
+    var g = runtime.game;
+    var sig = s.idx + '|' + q.prompt;
+    if (!g || g.sig !== sig || g.game !== q.game) {
+      if (q.game === 'sort') {
+        g = { sig: sig, game: 'sort', n: q.tiles.length, placed: q.tiles.map(function () { return null; }), picked: null, poolOrder: shuffledIdx(q.tiles.length, qSeed(q) + '|pool') };
+      } else {
+        g = { sig: sig, game: 'match', n: q.pairs.length, links: q.pairs.map(function () { return null; }), pickedLeft: null, rightOrder: shuffledIdx(q.pairs.length, qSeed(q) + '|right') };
+      }
+      runtime.game = g;
+    }
+    return g;
+  }
+
+  function gameHtml(q, g) {
+    var hint = '<p class="game-hint">💡 ' + esc(q.hint || '') + '</p>';
+    var i;
+    if (q.game === 'sort') {
+      var slots = '';
+      for (i = 0; i < g.n; i++) {
+        var tileIdx = g.placed[i];
+        var tileBtn = tileIdx === null ? '' : '<button type="button" class="sort-tile is-placed" data-action="sort-tile" data-idx="' + tileIdx + '">' + q.tiles[tileIdx].html + '</button>';
+        slots += '<div class="sort-slot' + (tileIdx === null ? '' : ' is-filled') + '" data-action="sort-slot" data-slot="' + i + '" aria-label="Kotak urutan ' + (i + 1) + '">' +
+          (tileIdx === null ? '<span class="sort-slot__num" aria-hidden="true">' + (i + 1) + '</span>' : tileBtn) +
+        '</div>';
+      }
+      var pool = '';
+      g.poolOrder.forEach(function (idx) {
+        if (g.placed.indexOf(idx) >= 0) return;
+        pool += '<button type="button" class="sort-tile' + (g.picked === idx ? ' is-picked' : '') + '" data-action="sort-tile" data-idx="' + idx + '">' + q.tiles[idx].html + '</button>';
+      });
+      return '<div class="game game--sort" id="game-area">' + hint +
+        '<div class="sort-slots" role="group" aria-label="Kotak urutan">' + slots + '</div>' +
+        '<div class="sort-pool" id="sort-pool" role="group" aria-label="Kartu pilihan">' + pool + '</div>' +
+      '</div>';
+    }
+    var left = '', right = '';
+    for (i = 0; i < g.n; i++) {
+      var lcls = 'match-item' + (g.links[i] !== null ? ' is-linked' : '') + (g.pickedLeft === i ? ' is-picked' : '');
+      left += '<button type="button" class="' + lcls + '" data-action="match-left" data-i="' + i + '">' + q.pairs[i].left.html + '</button>';
+    }
+    g.rightOrder.forEach(function (p) {
+      var rcls = 'match-item' + (g.links.indexOf(p) >= 0 ? ' is-linked' : '');
+      right += '<button type="button" class="' + rcls + '" data-action="match-right" data-p="' + p + '">' + q.pairs[p].right.html + '</button>';
+    });
+    return '<div class="game game--match" id="game-area">' + hint +
+      '<div class="match-board">' +
+        '<div class="match-col match-col--left" role="group" aria-label="Kolom kiri">' + left + '</div>' +
+        '<div class="match-col match-col--right" role="group" aria-label="Kolom kanan">' + right + '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
   function missionHtml() {
     var s = runtime.session;
     var q = s.questions[s.idx];
     var n = s.questions.length;
     var w = JP.worldById(s.daily ? (q.worldId || 'numbers') : s.worldId);
     var m = MISSIONS[s.tier] || { name: 'Tantangan Harian' };
-    var cols = q.layout === 'rows' ? 1 : (q.cols || (q.options.length === 4 ? 2 : q.options.length));
+    var cols = q.kind === 'game' ? 1 : (q.layout === 'rows' ? 1 : (q.cols || (q.options.length === 4 ? 2 : q.options.length)));
     var dots = s.questions.map(function (_, i) {
       var a = s.answered[i];
       var cls = a === 'ok' ? 'is-ok' : a === 'no' ? 'is-no' : (i === s.idx ? 'is-now' : '');
       return '<span class="dot ' + cls + '" data-i="' + i + '"></span>';
     }).join('');
-    var opts = q.options.map(function (_, i) { return optionHtml(q, i); }).join('');
+    var answerArea = q.kind === 'game'
+      ? gameHtml(q, ensureGameState(s))
+      : '<div class="options' + (q.layout === 'rows' ? ' options--rows' : '') + '" style="--cols:' + cols + '" role="group" aria-label="Pilihan jawaban">' + q.options.map(function (_, i) { return optionHtml(q, i); }).join('') + '</div>';
+    var storyHtml = s.idx === 0 ? '<div class="story-banner" id="story-banner"><span class="story-banner__icon" aria-hidden="true">📖</span><p>' + esc(storyFor(s)) + '</p></div>' : '';
     var titleHtml = s.daily
       ? '<div class="mission-title"><small>🌞 Tantangan Harian</small><strong>' + w.icon + ' ' + w.name + '</strong></div>'
       : '<div class="mission-title"><small>' + w.icon + ' ' + w.name + '</small><strong>Misi ' + s.tier + ': ' + m.name + '</strong></div>';
@@ -844,6 +1031,7 @@
         '<span class="mission-count">' + (s.idx + 1) + '/' + n + '</span>' +
       '</div>' +
       battleBarHtml(s) +
+      storyHtml +
       '<section class="prompt-card">' +
         '<div class="prompt-head">' +
           '<span class="q-badge">Soal ' + (s.idx + 1) + ' dari ' + n + '</span>' +
@@ -852,7 +1040,7 @@
         (q.story ? '<span class="q-type">📖 Cerita</span>' : '') +
         (q.visual ? '<div class="q-visual">' + q.visual + '</div>' : '') +
         '<p class="q-prompt' + (q.story ? ' q-prompt--story' : '') + '" id="q-prompt" tabindex="-1">' + esc(q.prompt) + '</p>' +
-        '<div class="options' + (q.layout === 'rows' ? ' options--rows' : '') + '" style="--cols:' + cols + '" role="group" aria-label="Pilihan jawaban">' + opts + '</div>' +
+        answerArea +
         '<div class="feedback" id="feedback" aria-live="polite"></div>' +
       '</section>' +
     '</main>';
@@ -864,18 +1052,16 @@
     var w = JP.worldById(s.daily ? (q.worldId || 'numbers') : s.worldId);
     setTheme(w);
     app.innerHTML = missionHtml();
-    if (autoSpeakBand(s.band) && state.settings.voice) speak(q.speak || q.prompt);
+    if (autoSpeakBand(s.band) && state.settings.voice) {
+      var intro = s.idx === 0 ? (storyFor(s) + ' ') : '';
+      speak(intro + (q.speak || q.prompt));
+    }
   }
 
-  function answer(idx) {
+  function resolveOutcome(ok, q, correctLine) {
     var s = runtime.session;
-    if (!s || s.done || s.answered[s.idx] !== null) return;
-    var q = s.questions[s.idx];
-    if (idx < 0 || idx >= q.options.length) return;
-    var ok = idx === q.answer;
     s.answered[s.idx] = ok ? 'ok' : 'no';
     if (ok) s.correct++;
-    s.picked = idx;
 
     var wasKo = s.hp <= 0;
     var dmg = 0, ult = false, koNow = false;
@@ -890,13 +1076,6 @@
       s.combo = 0;
     }
 
-    var btns = app.querySelectorAll('.opt');
-    for (var i = 0; i < btns.length; i++) {
-      btns[i].disabled = true;
-      btns[i].classList.add('is-locked');
-      if (i === q.answer) btns[i].classList.add('is-correct');
-      if (i === idx && !ok) btns[i].classList.add('is-wrong');
-    }
     var dot = app.querySelector('.dot[data-i="' + s.idx + '"]');
     if (dot) { dot.classList.remove('is-now'); dot.classList.add(ok ? 'is-ok' : 'is-no'); }
     if (dot && s.idx + 1 < s.questions.length) {
@@ -912,19 +1091,21 @@
 
     var last = s.idx === s.questions.length - 1;
     var fb = document.getElementById('feedback');
+    var tick = runtime.tick = (runtime.tick || 0) + 1;
+    var title;
+    if (ok) {
+      var p = PRAISE_OK[(tick + s.correct) % PRAISE_OK.length];
+      title = p + (koNow ? ' Musuh kalah! 🎉' : wasKo ? ' Musuh sudah kalah.' : ult ? ' Serangan Kilat! ⚡' : ' Serangan kena! ⚔️');
+    } else {
+      title = PRAISE_WRONG[(tick + s.idx) % PRAISE_WRONG.length] + (wasKo ? ' Musuh sudah kalah, ayo perbaiki jawabanmu.' : ' Musuh menahan seranganmu.');
+    }
     if (fb) {
-      var title = ok
-        ? (koNow ? 'Hebat, benar! Musuh kalah! 🎉'
-          : wasKo ? 'Hebat, benar! Musuh sudah kalah.'
-          : ult ? 'Hebat, benar! Serangan Kilat! ⚡'
-          : 'Hebat, benar! Serangan kena! ⚔️')
-        : (wasKo ? 'Belum tepat. Musuh sudah kalah, ayo perbaiki jawabanmu.' : 'Belum tepat. Musuh menahan seranganmu.');
       var icon = ok ? (koNow ? '🏆' : (ult && !wasKo ? '⚡' : '⚔️')) : '🛡️';
       fb.innerHTML = '<div class="feedback-card' + (ok ? '' : ' is-no') + '">' +
         '<div class="feedback-kiko" aria-hidden="true">' + icon + '</div>' +
         '<div class="feedback-body">' +
           '<strong>' + title + '</strong>' +
-          (ok ? '' : '<p class="fb-answer">Jawaban yang benar: <b>' + esc(q.options[q.answer].label) + '</b></p>') +
+          (ok ? '' : '<p class="fb-answer">' + correctLine + '</p>') +
           '<p>' + esc(q.explain) + '</p>' +
         '</div>' +
         '<button type="button" class="btn btn--primary btn--next" id="btn-next" data-action="next">' + (last ? 'Lihat Hasil →' : 'Lanjut →') + '</button>' +
@@ -933,7 +1114,7 @@
     if (autoSpeakBand(s.band) && state.settings.voice) {
       setTimeout(function () {
         if (runtime.session !== s || s.answered[s.idx] !== (ok ? 'ok' : 'no')) return;
-        speak(ok ? ('Hebat, benar! ' + q.explain) : ('Belum tepat. ' + (q.explainSpeak || q.explain)));
+        speak(title + ' ' + (ok ? q.explain : (q.explainSpeak || q.explain)));
       }, 450);
     }
     var nextBtn = document.getElementById('btn-next');
@@ -942,6 +1123,229 @@
     }
     if (nextBtn) nextBtn.focus({ preventScroll: true });
   }
+
+  function answer(idx) {
+    var s = runtime.session;
+    if (!s || s.done || s.answered[s.idx] !== null) return;
+    var q = s.questions[s.idx];
+    if (!q || q.kind === 'game') return;
+    if (idx < 0 || idx >= q.options.length) return;
+    var ok = idx === q.answer;
+    s.picked = idx;
+    var btns = app.querySelectorAll('.opt');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].disabled = true;
+      btns[i].classList.add('is-locked');
+      if (i === q.answer) btns[i].classList.add('is-correct');
+      if (i === idx && !ok) btns[i].classList.add('is-wrong');
+    }
+    resolveOutcome(ok, q, ok ? '' : ('Jawaban yang benar: <b>' + esc(q.options[q.answer].label) + '</b>'));
+  }
+
+  function gameCorrectLine(q) {
+    if (q.game === 'sort') {
+      return 'Urutan yang benar: <b>' + esc(q.tiles.map(function (t) { return t.label; }).join(' → ')) + '</b>';
+    }
+    return 'Pasangan yang benar: <b>' + esc(q.pairs.map(function (p) { return p.left.label + ' – ' + p.right.label; }).join(', ')) + '</b>';
+  }
+
+  function markGameDom(q, g, ok) {
+    var area = document.getElementById('game-area');
+    if (!area) return;
+    area.classList.add('is-locked', ok ? 'is-ok' : 'is-no');
+    var i;
+    if (q.game === 'sort') {
+      var slots = area.querySelectorAll('.sort-slot');
+      for (i = 0; i < slots.length; i++) {
+        slots[i].classList.remove('is-over');
+        if (g.placed[i] === null) continue;
+        slots[i].classList.add(g.placed[i] === i ? 'is-ok' : 'is-wrong');
+      }
+    } else {
+      var lefts = area.querySelectorAll('.match-item[data-action="match-left"]');
+      var rights = area.querySelectorAll('.match-item[data-action="match-right"]');
+      for (i = 0; i < lefts.length; i++) {
+        var p = g.links[i];
+        lefts[i].classList.remove('is-picked');
+        if (p === null) continue;
+        var cls = p === i ? 'is-ok' : 'is-wrong';
+        lefts[i].classList.add('is-linked', cls);
+        if (rights[p]) rights[p].classList.add('is-linked', cls);
+      }
+    }
+    var btns = area.querySelectorAll('button');
+    for (i = 0; i < btns.length; i++) btns[i].disabled = true;
+  }
+
+  function resolveGame() {
+    var s = runtime.session, q = s && s.questions[s.idx], g = runtime.game;
+    if (!s || !q || q.kind !== 'game' || !g || s.done || s.answered[s.idx] !== null) return;
+    var ok = q.game === 'sort'
+      ? g.placed.every(function (v, i) { return v === i; })
+      : g.links.every(function (v, i) { return v === i; });
+    markGameDom(q, g, ok);
+    resolveOutcome(ok, q, ok ? '' : gameCorrectLine(q));
+  }
+
+  function activeGame() {
+    var s = runtime.session;
+    if (!s || s.done || s.answered[s.idx] !== null) return null;
+    var q = s.questions[s.idx];
+    if (!q || q.kind !== 'game') return null;
+    var g = ensureGameState(s);
+    return g && g.game === q.game ? g : null;
+  }
+
+  function rerenderGame(q, g) {
+    var area = document.getElementById('game-area');
+    if (!area) return;
+    area.outerHTML = gameHtml(q, g);
+  }
+
+  function sortTileClick(idx) {
+    var g = activeGame();
+    if (!g || g.game !== 'sort') return;
+    var s = runtime.session, q = s.questions[s.idx];
+    var pos = g.placed.indexOf(idx);
+    if (pos >= 0) {
+      g.placed[pos] = null;
+      g.picked = null;
+      sfx('click');
+      rerenderGame(q, g);
+      return;
+    }
+    if (g.picked === idx) g.picked = null;
+    else {
+      g.picked = idx;
+      if (autoSpeakBand(s.band) && state.settings.voice && q.tiles[idx].speak) speak(q.tiles[idx].speak);
+    }
+    sfx('click');
+    rerenderGame(q, g);
+  }
+
+  function sortSlotClick(slot) {
+    var g = activeGame();
+    if (!g || g.game !== 'sort') return;
+    var s = runtime.session, q = s.questions[s.idx];
+    if (slot < 0 || slot >= g.n) return;
+    if (g.picked === null) {
+      if (g.placed[slot] !== null) sortTileClick(g.placed[slot]);
+      return;
+    }
+    var tile = g.picked;
+    var old = g.placed.indexOf(tile);
+    if (old >= 0) g.placed[old] = null;
+    g.placed[slot] = tile;
+    g.picked = null;
+    sfx('click');
+    rerenderGame(q, g);
+    if (g.placed.every(function (v) { return v !== null; })) {
+      setTimeout(function () {
+        if (runtime.session === s && runtime.game === g) resolveGame();
+      }, 180);
+    }
+  }
+
+  function matchLeftClick(i) {
+    var g = activeGame();
+    if (!g || g.game !== 'match') return;
+    var s = runtime.session, q = s.questions[s.idx];
+    if (i < 0 || i >= g.n) return;
+    if (g.links[i] !== null) {
+      g.links[i] = null;
+      g.pickedLeft = i;
+    } else {
+      g.pickedLeft = g.pickedLeft === i ? null : i;
+    }
+    if (g.pickedLeft === i && autoSpeakBand(s.band) && state.settings.voice) speak(q.pairs[i].left.speak);
+    sfx('click');
+    rerenderGame(q, g);
+  }
+
+  function matchRightClick(p) {
+    var g = activeGame();
+    if (!g || g.game !== 'match') return;
+    var s = runtime.session, q = s.questions[s.idx];
+    if (p < 0 || p >= g.n) return;
+    if (g.pickedLeft === null) { sfx('wrong'); return; }
+    for (var j = 0; j < g.n; j++) if (g.links[j] === p) g.links[j] = null;
+    g.links[g.pickedLeft] = p;
+    g.pickedLeft = null;
+    sfx('click');
+    rerenderGame(q, g);
+    if (g.links.every(function (v) { return v !== null; })) {
+      setTimeout(function () {
+        if (runtime.session === s && runtime.game === g) resolveGame();
+      }, 180);
+    }
+  }
+
+  var sortDrag = null;
+  function slotUnderPointer(x, y) {
+    var el = document.elementFromPoint(x, y);
+    return el && el.closest ? el.closest('.sort-slot') : null;
+  }
+
+  app.addEventListener('pointerdown', function (e) {
+    if (e.button != null && e.button !== 0) return;
+    var el = e.target.closest ? e.target.closest('.sort-pool .sort-tile') : null;
+    if (!el || el.disabled) return;
+    var g = activeGame();
+    if (!g || g.game !== 'sort') return;
+    sortDrag = { idx: Number(el.getAttribute('data-idx')), x: e.clientX, y: e.clientY, active: false, ghost: null, el: el, pointerId: e.pointerId };
+  });
+
+  document.addEventListener('pointermove', function (e) {
+    if (!sortDrag || e.pointerId !== sortDrag.pointerId) return;
+    if (!sortDrag.active) {
+      if (Math.abs(e.clientX - sortDrag.x) + Math.abs(e.clientY - sortDrag.y) < 10) return;
+      var s = runtime.session;
+      if (!s) { sortDrag = null; return; }
+      var q = s.questions[s.idx];
+      sortDrag.active = true;
+      var ghost = document.createElement('div');
+      ghost.className = 'sort-tile is-ghost';
+      ghost.innerHTML = q.tiles[sortDrag.idx].html;
+      document.body.appendChild(ghost);
+      sortDrag.ghost = ghost;
+      sortDrag.el.classList.add('is-dragging');
+    }
+    if (e.cancelable) e.preventDefault();
+    sortDrag.ghost.style.left = e.clientX + 'px';
+    sortDrag.ghost.style.top = e.clientY + 'px';
+    var over = slotUnderPointer(e.clientX, e.clientY);
+    var all = app.querySelectorAll('.sort-slot');
+    for (var i = 0; i < all.length; i++) all[i].classList.toggle('is-over', all[i] === over);
+  }, { passive: false });
+
+  document.addEventListener('pointerup', function (e) {
+    if (!sortDrag || e.pointerId !== sortDrag.pointerId) return;
+    var d = sortDrag;
+    sortDrag = null;
+    if (!d.active) return;
+    runtime.skipSortClick = Date.now();
+    if (d.ghost && d.ghost.parentNode) d.ghost.parentNode.removeChild(d.ghost);
+    if (d.el) d.el.classList.remove('is-dragging');
+    var over = slotUnderPointer(e.clientX, e.clientY);
+    var all = app.querySelectorAll('.sort-slot');
+    for (var i = 0; i < all.length; i++) all[i].classList.remove('is-over');
+    if (over) {
+      var g = activeGame();
+      if (g && g.game === 'sort') {
+        g.picked = d.idx;
+        sortSlotClick(Number(over.getAttribute('data-slot')));
+      }
+    }
+  });
+
+  document.addEventListener('pointercancel', function () {
+    if (!sortDrag) return;
+    if (sortDrag.ghost && sortDrag.ghost.parentNode) sortDrag.ghost.parentNode.removeChild(sortDrag.ghost);
+    if (sortDrag.el) sortDrag.el.classList.remove('is-dragging');
+    sortDrag = null;
+    var all = app.querySelectorAll('.sort-slot');
+    for (var i = 0; i < all.length; i++) all[i].classList.remove('is-over');
+  });
 
   function nextQuestion() {
     var s = runtime.session;
@@ -963,9 +1367,11 @@
     var stars = correct === total ? 3 : correct >= 6 ? 2 : correct >= 4 ? 1 : 0;
     var ko = s.hp <= 0;
     var badgeNew = false;
+    var stickerNew = null;
     if (!s.daily) {
       var hadBadge = worldDone(s.childId, s.band, s.worldId);
       var p = ensureMissionProg(s.childId, s.band, s.worldId, s.tier);
+      var hadSticker = (p.stars || 0) >= 1;
       p.stars = Math.max(p.stars || 0, stars);
       p.best = Math.max(p.best || 0, correct);
       p.done = true;
@@ -973,6 +1379,10 @@
       p.lastPlayed = Date.now();
       state.last[s.childId] = { worldId: s.worldId, tier: s.tier };
       badgeNew = !hadBadge && worldDone(s.childId, s.band, s.worldId);
+      if (!hadSticker && p.stars >= 1) {
+        var stDef = STICKERS.filter(function (x) { return x.worldId === s.worldId && x.tier === s.tier; })[0];
+        if (stDef) stickerNew = { id: stDef.id, e: stDef.e, name: stDef.name };
+      }
     } else {
       var prev = dailyRec(s.childId);
       var rec = prev || { date: s.dateKey, best: 0, stars: 0, plays: 0 };
@@ -989,7 +1399,7 @@
     saveState();
     runtime.result = {
       childId: s.childId, worldId: s.worldId, tier: s.tier, band: s.band, daily: !!s.daily, dateKey: s.dateKey || null,
-      correct: correct, total: total, stars: stars, badgeNew: badgeNew,
+      correct: correct, total: total, stars: stars, badgeNew: badgeNew, stickerNew: stickerNew,
       ko: ko, hpLeft: s.hp, maxCombo: s.maxCombo, enemy: s.enemy,
       xpGain: xpGain, levelBefore: heroBefore.level, levelAfter: heroAfter.level, levelTitle: heroAfter.title
     };
@@ -1025,8 +1435,12 @@
       '<span class="xp-result__gain">✨ +' + r.xpGain + ' XP</span>' +
       '<span class="xp-result__level">🦸 Kiko Level <b>' + r.levelAfter + '</b> • ' + esc(r.levelTitle) + '</span>' +
     '</div>';
+    var gearNew = r.levelAfter > r.levelBefore ? ACCESSORIES.filter(function (a) { return a.lv > r.levelBefore && a.lv <= r.levelAfter; }) : [];
     var levelUpHtml = r.levelAfter > r.levelBefore
-      ? '<div class="levelup-banner"><span aria-hidden="true">🌟</span><span>Level naik! Kiko sekarang Level ' + r.levelAfter + ': ' + esc(r.levelTitle) + '<small>Kiko makin kuat menemani petualanganmu.</small></span></div>'
+      ? '<div class="levelup-banner"><span aria-hidden="true">🌟</span><span>Level naik! Kiko sekarang Level ' + r.levelAfter + ': ' + esc(r.levelTitle) + '<small>Kiko makin kuat menemani petualanganmu.' + (gearNew.length ? ' Aksesori baru: ' + gearNew.map(function (a) { return a.e + ' ' + esc(a.name); }).join(', ') + '!' : '') + '</small></span></div>'
+      : '';
+    var stickerHtml = r.stickerNew
+      ? '<div class="sticker-banner"><span aria-hidden="true">📒</span><span>Stiker baru masuk Album: <b>' + r.stickerNew.e + ' ' + esc(r.stickerNew.name) + '</b><small>Buka 📒 Album Stiker di beranda untuk melihat koleksimu.</small></span></div>'
       : '';
     var contLabel = r.daily ? 'Kembali ke Beranda →' : 'Lanjut ke Peta Dunia →';
     app.innerHTML =
@@ -1040,6 +1454,7 @@
           battleHtml +
           xpHtml +
           (r.badgeNew ? '<div class="badge-banner"><span aria-hidden="true">🏅</span><span>Lencana baru: ' + w.short + '!<small>Kamu menyelesaikan semua misi di ' + w.name + '.</small></span></div>' : '') +
+          stickerHtml +
           levelUpHtml +
           '<div class="challenge-card"><strong>🌍 Tantangan di Dunia Nyata</strong><p>' + challenge + '</p><small>Tunjukkan ke Ayah atau Ibu setelah selesai, ya!</small></div>' +
           '<div class="result-actions">' +
@@ -1123,6 +1538,34 @@
           '<p class="hint">' + status + '</p>' +
         '</section>' +
         '<div class="card-grid">' + cards + '</div>' +
+      '</main>';
+  }
+
+  /* ---------- screens: album stiker ---------- */
+
+  function renderStickers() {
+    var c = activeChild();
+    var band = bandOf(c);
+    setTheme({ color: '#2FA96B', soft: '#E3F7EA', dark: '#176142' });
+    var alb = stickerState(c.id, band);
+    var cells = alb.list.map(function (st) {
+      var w = JP.worldById(st.worldId);
+      var m = MISSIONS[st.tier];
+      return '<button type="button" class="sticker' + (st.owned ? '' : ' is-locked') + '" style="--wc:' + w.color + ';--wsoft:' + w.soft + ';--wdark:' + w.dark + '" data-action="tap-sticker" data-id="' + st.id + '" aria-label="' + esc(st.owned ? st.name + ', sudah dikumpulkan' : 'Stiker terkunci: ' + w.name + ' misi ' + st.tier) + '">' +
+        '<span class="sticker__art" aria-hidden="true">' + (st.owned ? st.e : '❔') + '</span>' +
+        '<strong class="sticker__name">' + esc(st.owned ? st.name : w.short + ' • Misi ' + st.tier) + '</strong>' +
+        '<small class="sticker__from">' + (st.owned ? w.icon + ' ' + m.name : '🔒 ' + m.name) + '</small>' +
+      '</button>';
+    }).join('');
+    app.innerHTML =
+      '<main class="screen screen--album">' +
+        '<div class="cards-head">' +
+          '<button type="button" class="icon-btn" data-action="home" aria-label="Kembali ke beranda">←</button>' +
+          '<div class="world-head__title"><p class="eyebrow">Album Stiker</p><h1>Koleksi Stiker Kiko 📒</h1></div>' +
+          '<span class="stars-total" title="Stiker terkumpul">📒 ' + alb.owned + '/' + alb.total + '</span>' +
+        '</div>' +
+        '<p class="cards-lead">Selesaikan tiap misi dengan minimal <b>⭐ 1 bintang</b> untuk menempel stiker baru di albummu. Ketuk stiker yang sudah terbuka untuk mendengar namanya!</p>' +
+        '<div class="sticker-grid">' + cells + '</div>' +
       '</main>';
   }
 
@@ -1382,7 +1825,7 @@
       runtime.gate = null;
     }
     runtime.lastRoute = r;
-    if (base !== 'misi' && base !== 'harian') runtime.session = null;
+    if (base !== 'misi' && base !== 'harian') { runtime.session = null; runtime.game = null; }
     if (base !== 'hasil') runtime.result = null;
 
     if (runtime.freshLoad) {
@@ -1424,6 +1867,11 @@
       if (bandOf(child) === 'A') { replaceRoute('#/home'); return; }
       if (remainingSec(child.id) <= 0) { replaceRoute('#/istirahat'); return; }
       renderCards();
+      return;
+    }
+    if (base === 'stiker') {
+      if (remainingSec(child.id) <= 0) { replaceRoute('#/istirahat'); return; }
+      renderStickers();
       return;
     }
     if (base === 'misi') {
@@ -1568,6 +2016,42 @@
       case 'open-cards':
         sfx('click');
         go('#/kartu');
+        break;
+      case 'open-album':
+        sfx('click');
+        go('#/stiker');
+        break;
+      case 'tap-sticker': {
+        if (!c) break;
+        var sid = el.getAttribute('data-id');
+        var stk = STICKERS.filter(function (x) { return x.id === sid; })[0];
+        if (!stk) break;
+        var ownedSt = stickerState(c.id, bandOf(c)).list.filter(function (x) { return x.id === sid; })[0];
+        var sEl = app.querySelector('.sticker[data-id="' + sid + '"]');
+        if (ownedSt && ownedSt.owned) {
+          sfx('correct');
+          if (sEl) { sEl.classList.remove('is-pop', 'is-shake'); void sEl.offsetWidth; sEl.classList.add('is-pop'); }
+          speak(stk.name + '. Stiker ' + stk.name + ' sudah ada di albummu.', true);
+        } else {
+          sfx('wrong');
+          if (sEl) { sEl.classList.remove('is-pop', 'is-shake'); void sEl.offsetWidth; sEl.classList.add('is-shake'); }
+          var stw = JP.worldById(stk.worldId);
+          speak('Stiker ini masih terkunci. Selesaikan Misi ' + stk.tier + ' di ' + stw.name + ' dengan minimal satu bintang dulu, ya.', true);
+        }
+        break;
+      }
+      case 'sort-tile':
+        if (runtime.skipSortClick && Date.now() - runtime.skipSortClick < 150) { runtime.skipSortClick = 0; break; }
+        sortTileClick(Number(el.getAttribute('data-idx')));
+        break;
+      case 'sort-slot':
+        sortSlotClick(Number(el.getAttribute('data-slot')));
+        break;
+      case 'match-left':
+        matchLeftClick(Number(el.getAttribute('data-i')));
+        break;
+      case 'match-right':
+        matchRightClick(Number(el.getAttribute('data-p')));
         break;
       case 'toggle-card': {
         if (!c) break;
@@ -1774,8 +2258,9 @@
     var tag = t && t.tagName ? t.tagName : '';
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
     if (e.key >= '1' && e.key <= '4' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      var kq = s.questions[s.idx];
       var idx = Number(e.key) - 1;
-      if (s.answered[s.idx] === null && idx < s.questions[s.idx].options.length) {
+      if (kq && kq.kind !== 'game' && s.answered[s.idx] === null && idx < kq.options.length) {
         e.preventDefault();
         answer(idx);
       }
@@ -1812,7 +2297,7 @@
         return;
       }
       updateTimeChip();
-    } else if (base === 'home' || base === 'dunia' || base === 'kartu' || base === 'harian') {
+    } else if (base === 'home' || base === 'dunia' || base === 'kartu' || base === 'stiker' || base === 'harian') {
       if (remainingSec(c.id) <= 0) { go('#/istirahat'); return; }
       updateTimeChip();
     }

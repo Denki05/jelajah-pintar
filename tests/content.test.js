@@ -8,6 +8,7 @@ require(path.join(__dirname, '..', 'js', 'content', 'patterns.js'));
 require(path.join(__dirname, '..', 'js', 'content', 'science.js'));
 require(path.join(__dirname, '..', 'js', 'content', 'logic.js'));
 require(path.join(__dirname, '..', 'js', 'content', 'extra.js'));
+require(path.join(__dirname, '..', 'js', 'content', 'games.js'));
 
 const JP = globalThis.JP;
 const worlds = JP.WORLDS.map(w => w.id);
@@ -28,6 +29,39 @@ function checkQuestion(q, ctx) {
   if (typeof q.speak !== 'string' || !q.speak.trim()) err('empty speak for: ' + q.prompt);
   if (BAD.test(q.speak)) err('bad speak text: ' + q.speak);
   if (BAD.test(q.visual || '')) err('bad visual html: ' + (q.visual || '').slice(0, 120));
+  if (q.kind === 'game') {
+    if (typeof q.explainSpeak !== 'string' || !q.explainSpeak.trim()) err('empty explainSpeak for: ' + q.prompt);
+    if (BAD.test(q.explainSpeak)) err('bad explainSpeak: ' + q.explainSpeak);
+    if (q.game === 'sort') {
+      if (!Array.isArray(q.tiles) || q.tiles.length < 3 || q.tiles.length > 5) err('bad sort tile count ' + (q.tiles && q.tiles.length));
+      const tl = new Set();
+      (q.tiles || []).forEach((o, i) => {
+        if (!o || typeof o.label !== 'string' || !o.label.trim()) { err('empty tile label #' + i); return; }
+        if (BAD.test(o.label)) err('bad tile label: ' + o.label);
+        if (typeof o.html !== 'string' || !o.html.trim()) err('empty tile html #' + i);
+        if (BAD.test(o.html)) err('bad tile html: ' + o.html);
+        if (typeof o.speak !== 'string' || !o.speak.trim()) err('empty tile speak #' + i);
+        if (tl.has(o.label)) err('duplicate tile label "' + o.label + '" in: ' + q.prompt);
+        tl.add(o.label);
+      });
+    } else if (q.game === 'match') {
+      if (!Array.isArray(q.pairs) || q.pairs.length < 2 || q.pairs.length > 4) err('bad match pair count ' + (q.pairs && q.pairs.length));
+      const ll = new Set(), rl = new Set();
+      (q.pairs || []).forEach((p, i) => {
+        ['left', 'right'].forEach((side) => {
+          const o = p && p[side];
+          if (!o || typeof o.label !== 'string' || !o.label.trim()) { err('empty ' + side + ' label #' + i); return; }
+          if (BAD.test(o.label)) err('bad ' + side + ' label: ' + o.label);
+          if (typeof o.html !== 'string' || !o.html.trim()) err('empty ' + side + ' html #' + i);
+          if (BAD.test(o.html)) err('bad ' + side + ' html: ' + o.html);
+          if (typeof o.speak !== 'string' || !o.speak.trim()) err('empty ' + side + ' speak #' + i);
+        });
+        if (p && p.left && p.left.label) { if (ll.has(p.left.label)) err('duplicate left label "' + p.left.label + '" in: ' + q.prompt); ll.add(p.left.label); }
+        if (p && p.right && p.right.label) { if (rl.has(p.right.label)) err('duplicate right label "' + p.right.label + '" in: ' + q.prompt); rl.add(p.right.label); }
+      });
+    } else { err('unknown game kind ' + q.game); }
+    return;
+  }
   if (!Array.isArray(q.options) || q.options.length < 2 || q.options.length > 4) err('bad option count ' + (q.options && q.options.length));
   const labels = new Set();
   q.options.forEach((o, i) => {
@@ -144,7 +178,46 @@ for (const b of bands) {
   if (uniq.size !== Object.keys(seenDaily[b]).length) errors.push('daily ' + b + ': identical set across different dates');
 }
 
-console.log('Questions checked:', count, '| sessions generated:', totalSessions);
+// seret & cocokkan (games.js): band A/B punya game di tiap dunia, band C/D tidak; sesi menaruh game di slot 3
+let totalGames = 0;
+for (const w of worlds) {
+  for (const b of bands) {
+    const shouldHave = b === 'A' || b === 'B';
+    if (JP.hasGame(w, b) !== shouldHave) errors.push('game ' + w + '/' + b + ': registrasi salah (hasGame=' + JP.hasGame(w, b) + ')');
+    if (shouldHave) {
+      for (let tier = 1; tier <= 3; tier++) {
+        for (let i = 0; i < 150; i++) {
+          let q;
+          try {
+            q = JP.generateGame(w, b, tier, Math.random);
+          } catch (e) {
+            errors.push('game ' + w + '/' + b + '/t' + tier + ' gen threw: ' + e.message);
+            break;
+          }
+          totalGames++;
+          checkQuestion(q, 'game ' + w + '/' + b + '/t' + tier);
+          if (q.kind !== 'game') errors.push('game ' + w + '/' + b + '/t' + tier + ' bukan kind game');
+          if (errors.length > 60) break;
+        }
+        for (let seed = 1; seed <= 5; seed++) {
+          const s1 = JP.generateSession(w, b, tier, 8, lcg(seed * 104729 + tier));
+          const s2 = JP.generateSession(w, b, tier, 8, lcg(seed * 104729 + tier));
+          if (!s1[3] || s1[3].kind !== 'game') errors.push('session ' + w + '/' + b + '/t' + tier + ' slot 3 bukan game');
+          if (JSON.stringify(s1[3]) !== JSON.stringify(s2[3])) errors.push('session ' + w + '/' + b + '/t' + tier + ' game tidak deterministik dengan seed');
+        }
+      }
+    } else {
+      for (let tier = 1; tier <= 3; tier++) {
+        for (let seed = 1; seed <= 5; seed++) {
+          const sess = JP.generateSession(w, b, tier, 8, lcg(seed * 65537 + tier));
+          if (sess.some(q => q.kind === 'game')) errors.push('session ' + w + '/' + b + '/t' + tier + ' tidak boleh berisi game');
+        }
+      }
+    }
+  }
+}
+
+console.log('Questions checked:', count, '| sessions generated:', totalSessions, '| game questions checked:', totalGames);
 if (errors.length) {
   console.log('ERRORS (' + errors.length + '):');
   [...new Set(errors)].slice(0, 80).forEach(e => console.log(' - ' + e));

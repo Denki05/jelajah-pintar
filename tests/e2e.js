@@ -160,16 +160,32 @@ async function main() {
   };
   const overflow = async () => evalJS('return { sw: document.documentElement.scrollWidth, iw: window.innerWidth };');
 
-  // jawab semua soal dengan benar melalui klik nyata di DOM
+  // selesaikan soal game (sort/match) lewat klik nyata di DOM; benar atau sengaja salah
+  const gameSolveJs = (game, n, correct) => {
+    if (game === 'sort') {
+      return "return (function(){ var n=" + n + "; var c=" + (correct ? 'true' : 'false') + "; for (var i=0;i<n;i++){ var slot=c?i:(i+1)%n; var t=document.querySelector('.sort-pool .sort-tile[data-idx=\"'+i+'\"]'); if(!t) return false; t.click(); var sl=document.querySelector('.sort-slot[data-slot=\"'+slot+'\"]'); if(!sl) return false; sl.click(); } return true; })();";
+    }
+    return "return (function(){ var n=" + n + "; var c=" + (correct ? 'true' : 'false') + "; for (var i=0;i<n;i++){ var p=c?i:(i+1)%n; var l=document.querySelector('.match-item[data-action=\"match-left\"][data-i=\"'+i+'\"]'); if(!l) return false; l.click(); var r=document.querySelector('.match-item[data-action=\"match-right\"][data-p=\"'+p+'\"]'); if(!r) return false; r.click(); } return true; })();";
+  };
+  const currentKindInfo = () => evalJS('var s=window.__JP_TEST__.runtime.session; if(!s) return null; var q=s.questions[s.idx]; return { idx:s.idx, kind:q.kind||"choice", game:q.game||"", ans:q.kind==="game"?null:q.answer, nOpts:q.kind==="game"?0:q.options.length, nGame:q.kind==="game"?(q.game==="sort"?q.tiles.length:q.pairs.length):0, answered:s.answered[s.idx] };');
+  const OK_PREFIX = ['Hebat, benar', 'Keren, tepat sekali', 'Wah, pintar', 'Mantap, benar', 'Yeay, benar', 'Bagus banget'];
+  const WRONG_PREFIX = ['Belum tepat', 'Hampir', 'Belum pas', 'Sedikit lagi'];
+
+  // jawab soal lewat klik nyata di DOM (mendukung pilihan ganda maupun game sort/match)
   const answerRest = async (count, onlyCorrect) => {
     // hanya dipakai setelah berapa langkah; mengembalikan jumlah correct
     for (let k = 0; k < count; k++) {
-      const info = await evalJS('var s=window.__JP_TEST__.runtime.session; if(!s) return null; return { idx:s.idx, ans:s.questions[s.idx].answer, nOpts:s.questions[s.idx].options.length, answered:s.answered[s.idx] };');
+      const info = await currentKindInfo();
       if (!info) throw new Error('session hilang saat answerRest');
       if (info.answered === null) {
-        const pickIdx = onlyCorrect ? info.ans : (info.ans + 1) % info.nOpts;
-        const ok = await evalJS('var b=document.querySelectorAll(".opt")[' + pickIdx + ']; if(!b) return false; b.click(); return true;');
-        if (!ok) throw new Error('tombol opsi tidak ditemukan');
+        if (info.kind === 'game') {
+          const ok = await evalJS(gameSolveJs(info.game, info.nGame, onlyCorrect));
+          if (!ok) throw new Error('elemen game tidak ditemukan (' + info.game + ')');
+        } else {
+          const pickIdx = onlyCorrect ? info.ans : (info.ans + 1) % info.nOpts;
+          const ok = await evalJS('var b=document.querySelectorAll(".opt")[' + pickIdx + ']; if(!b) return false; b.click(); return true;');
+          if (!ok) throw new Error('tombol opsi tidak ditemukan');
+        }
         await waitFor('document.getElementById("btn-next")');
       }
       await evalJS('document.getElementById("btn-next").click();');
@@ -243,7 +259,7 @@ async function main() {
     let fb = await evalJS('var f=document.querySelector(".feedback-card"); var opts=[].slice.call(document.querySelectorAll(".opt")); return { no:f.classList.contains("is-no"), title:f.querySelector("strong").textContent, answerLine:(f.querySelector(".fb-answer")||{}).textContent||"", explain:f.querySelector(".feedback-body p:last-child").textContent, correctIdx:opts.findIndex(function(b){return b.classList.contains("is-correct");}), wrongIdx:opts.findIndex(function(b){return b.classList.contains("is-wrong");}), allDisabled:opts.every(function(b){return b.disabled;}), next:document.getElementById("btn-next").textContent, dotNo:!!document.querySelector(".dot.is-no") };');
     st = await evalJS('return window.__JP_TEST__.getState();');
     const ans0 = sess.ans;
-    check(fb.no && fb.title.indexOf('Belum tepat') === 0, 'umpan balik salah: judul "Belum tepat."', fb.title);
+    check(fb.no && WRONG_PREFIX.some(p => fb.title.indexOf(p) === 0), 'umpan balik salah: judul variasi "belum tepat/hampir"', fb.title);
     check(fb.correctIdx === ans0 && fb.wrongIdx !== ans0 && fb.wrongIdx >= 0, 'opsi benar ditandai hijau, pilihan salah ditandai merah', { ans0, c: fb.correctIdx, w: fb.wrongIdx });
     check(fb.allDisabled, 'semua opsi dinonaktifkan setelah menjawab');
     check(fb.answerLine.indexOf('Jawaban yang benar') === 0 && fb.explain.length > 5, 'baris jawaban benar + penjelasan tampil');
@@ -263,7 +279,7 @@ async function main() {
     await evalJS('document.dispatchEvent(new KeyboardEvent("keydown", { key: "' + (ans1 + 1) + '", bubbles: true })); return true;');
     await waitFor('document.getElementById("btn-next")');
     fb = await evalJS('var f=document.querySelector(".feedback-card"); return { no:f.classList.contains("is-no"), title:f.querySelector("strong").textContent, next:document.getElementById("btn-next").textContent, correct:window.__JP_TEST__.runtime.session.correct };');
-    check(!fb.no && fb.title.indexOf('Hebat, benar') === 0 && fb.correct === 1, 'tombol angka 1–4 menjawab benar + umpan balik "Hebat, benar!"', fb.title);
+    check(!fb.no && OK_PREFIX.some(p => fb.title.indexOf(p) === 0) && fb.correct === 1, 'tombol angka 1–4 menjawab benar + umpan balik pujian', fb.title);
     check(await evalJS('return !!document.querySelector(".dot.is-now[data-i=\\"2\\"]");'), 'titik progres pindah ke soal berikutnya');
     await evalJS('document.getElementById("btn-next").click(); return true;');
     await sleep(300);
@@ -615,10 +631,16 @@ async function main() {
     await shot('f-mission');
 
     console.log('\n== Fase 12: pilih pemain, avatar jagoan, pertarungan, kartu jagoan, tantangan harian ==');
-    const battleInfo = () => evalJS('var s=window.__JP_TEST__.runtime.session; var hp=document.getElementById("enemy-hp"); var bb=document.querySelector(".battle-bar"); var f=(document.querySelector(".feedback-card strong")||{}).textContent||""; return { hp: hp ? Number(hp.getAttribute("aria-valuenow")) : null, hpText: (document.getElementById("enemy-hp-text")||{}).textContent||"", combo: (document.querySelector(".combo-line")||{}).textContent||"", title: f.trim(), ko: !!(bb && bb.querySelector(".fighter--enemy.is-ko")), hit: !!(bb && bb.querySelector(".fighter--enemy.is-hit")), ult: !!(bb && bb.querySelector(".dmg-float.is-ult")), block: !!(bb && bb.querySelector(".fighter--enemy.is-block")), bonus: s ? s.bonus : null, sessionHp: s ? s.hp : null };');
+    const battleInfo = () => evalJS('var s=window.__JP_TEST__.runtime.session; var hp=document.getElementById("enemy-hp"); var bb=document.querySelector(".battle-bar"); var f=(document.querySelector(".feedback-card strong")||{}).textContent||""; return { hp: hp ? Number(hp.getAttribute("aria-valuenow")) : null, hpText: (document.getElementById("enemy-hp-text")||{}).textContent||"", combo: (document.querySelector(".combo-line")||{}).textContent||"", title: f.trim(), no: !!(document.querySelector(".feedback-card.is-no")), ko: !!(bb && bb.querySelector(".fighter--enemy.is-ko")), hit: !!(bb && bb.querySelector(".fighter--enemy.is-hit")), ult: !!(bb && bb.querySelector(".dmg-float.is-ult")), block: !!(bb && bb.querySelector(".fighter--enemy.is-block")), bonus: s ? s.bonus : null, sessionHp: s ? s.hp : null };');
     const clickNext = async () => { await evalJS('document.getElementById("btn-next").click(); return true;'); await sleep(220); };
     const answerCurrentCorrect = async () => {
-      await evalJS('var s=window.__JP_TEST__.runtime.session; document.querySelectorAll(".opt")[s.questions[s.idx].answer].click(); return true;');
+      const info = await currentKindInfo();
+      if (info.kind === 'game') {
+        const ok = await evalJS(gameSolveJs(info.game, info.nGame, true));
+        if (!ok) throw new Error('elemen game tidak ditemukan saat answerCurrentCorrect');
+      } else {
+        await evalJS('var s=window.__JP_TEST__.runtime.session; document.querySelectorAll(".opt")[s.questions[s.idx].answer].click(); return true;');
+      }
       await waitFor('document.getElementById("btn-next")');
     };
     await setViewport(390, 844, true);
@@ -675,17 +697,20 @@ async function main() {
     await evalJS('var s=window.__JP_TEST__.runtime.session; var q=s.questions[0]; document.querySelectorAll(".opt")[(q.answer+1)%q.options.length].click(); return true;');
     await waitFor('document.getElementById("btn-next")');
     let bW = await battleInfo();
-    check(bW.title.indexOf('Belum tepat') === 0 && bW.hp === 100 && bW.block && bW.combo.indexOf('Ayo serang') >= 0, 'jawaban salah: musuh menahan serangan (HP tetap 100, kombo reset)', bW);
+    check(bW.no && WRONG_PREFIX.some(p => bW.title.indexOf(p) === 0) && bW.hp === 100 && bW.block && bW.combo.indexOf('Ayo serang') >= 0, 'jawaban salah: musuh menahan serangan (HP tetap 100, kombo reset)', bW);
     await clickNext();
     await answerCurrentCorrect();
     let b1 = await battleInfo();
-    check(b1.title.indexOf('Hebat, benar') === 0 && b1.hp === 85 && b1.hpText === 'HP 85/100' && b1.combo.indexOf('Kombo ×1') >= 0 && b1.hit, 'jawaban benar: serangan −15 (HP 85), kombo ×1', b1);
+    check(!b1.no && OK_PREFIX.some(p => b1.title.indexOf(p) === 0) && b1.hp === 85 && b1.hpText === 'HP 85/100' && b1.combo.indexOf('Kombo ×1') >= 0 && b1.hit, 'jawaban benar: serangan −15 (HP 85), kombo ×1', b1);
     await shot('m-battle');
     await clickNext();
     await answerCurrentCorrect();
     let b2 = await battleInfo();
     check(b2.hp === 70 && b2.combo.indexOf('Kombo ×2') >= 0 && b2.title.indexOf('Kilat') < 0, 'kombo ×2: HP 70, belum Serangan Kilat', b2);
     await clickNext();
+    const g12 = await evalJS('return { sort: !!document.querySelector(".game--sort"), slots: document.querySelectorAll(".sort-slot").length, pool: document.querySelectorAll(".sort-pool .sort-tile").length, hint: (document.querySelector(".game-hint")||{}).textContent||"" };');
+    check(g12.sort && g12.slots === 3 && g12.pool === 3 && g12.hint.indexOf('Seret') >= 0, 'soal ke-4 misi (band B): game susun angka — 3 kotak, 3 kartu, petunjuk seret', g12);
+    await shot('m-battle-game');
     await answerCurrentCorrect();
     let b3 = await battleInfo();
     check(b3.hp === 30 && b3.title.indexOf('Serangan Kilat') >= 0 && b3.ult && b3.combo.indexOf('Kombo ×3') >= 0, 'kombo ×3 → Serangan Kilat! (−40 → HP 30)', b3);
@@ -807,6 +832,9 @@ async function main() {
     check(await evalJS('return location.hash === "#/home" && document.querySelector(".daily-card").classList.contains("is-done") && document.querySelector(".daily-card").textContent.indexOf("8/8") >= 0 && document.querySelector(".daily-card").textContent.indexOf("3 bintang") >= 0;'), 'beranda: kartu Tantangan Harian menampilkan hasil hari ini (8/8, 3 bintang)');
     const hlText = await evalJS('return document.getElementById("hero-level").textContent;');
     check(hlText.indexOf('Lv') >= 0 && hlText.indexOf('3') >= 0 && hlText.indexOf('Petarung Tangguh') >= 0 && hlText.indexOf('10/100 XP') >= 0, 'beranda: level Kiko Lv 3 • Petarung Tangguh (10/100 XP)', hlText);
+    const gearInfo = await evalJS('return { on:[].slice.call(document.querySelectorAll(".kiko-gear .gear-chip.is-on")).map(function(c){return c.textContent.trim();}), locked:(document.querySelector(".kiko-gear .gear-chip.is-locked")||{}).textContent||"", album:(document.querySelector(".album-card")||{}).textContent||"" };');
+    check(gearInfo.on.length === 2 && gearInfo.on.join('|').indexOf('Topi Petualang') >= 0 && gearInfo.on.join('|').indexOf('Syal Hangat') >= 0 && gearInfo.locked.indexOf('Lv 4') >= 0 && gearInfo.locked.indexOf('Jubah Petualang') >= 0, 'aksesori Kiko: Lv 3 membuka Topi Petualang & Syal Hangat, berikutnya terkunci di Lv 4 (Jubah Petualang)', gearInfo);
+    check(gearInfo.album.indexOf('Album Stiker') >= 0 && gearInfo.album.indexOf('4/15 stiker') >= 0, 'beranda: kartu Album Stiker 4/15 (Angka 1–3 + Hutan Kata 1)', gearInfo.album);
     await shot('m-home-daily-done');
 
     console.log('\n== Fase 13: desktop — pilih pemain, kartu, pertarungan ==');
@@ -838,6 +866,142 @@ async function main() {
     await evalJS('var s=window.__JP_TEST__.runtime.session; document.querySelectorAll(".opt")[s.questions[0].answer].click(); return true;');
     await waitFor('document.getElementById("btn-next")');
     await shot('d-battle');
+
+    console.log('\n== Fase 14: narasi misi, variasi pujian, game seret & cocokkan, album stiker ==');
+    await evalJS('document.querySelector("[data-action=leave-mission]").click(); return true;');
+    await waitFor('document.querySelector(".screen--world")');
+    // reset progres Angka 2 milik Bima agar stiker misi ini benar-benar baru didapat
+    await evalJS('var t=window.__JP_TEST__; var s=t.getState(); delete s.progress["' + bimaId + '"]["B"].numbers["2"]; t.save(); return true;');
+    await evalJS('window.__JP_TEST__.go("#/misi/numbers/2"); return true;');
+    await waitFor('document.querySelector(".battle-bar")');
+    await sleep(250);
+    let nInfo = await evalJS('return { hash:location.hash, story:(document.querySelector(".story-banner")||{}).textContent||"", enemy:document.querySelector(".fighter--enemy .fighter__meta strong").textContent, idx:window.__JP_TEST__.runtime.session.idx };');
+    check(nInfo.hash === '#/misi/numbers/2' && nInfo.idx === 0 && nInfo.story.indexOf('Raksasa Malas') >= 0 && nInfo.story.indexOf('jembatan') >= 0, 'soal pertama misi menampilkan narasi misi dengan nama musuh (Raksasa Malas)', nInfo.story);
+    await shot('d-story');
+    // pujian bervariasi di 3 soal pertama (pilihan ganda)
+    const okTitles = [];
+    for (let k = 0; k < 3; k++) {
+      await evalJS('var s=window.__JP_TEST__.runtime.session; document.querySelectorAll(".opt")[s.questions[s.idx].answer].click(); return true;');
+      await waitFor('document.getElementById("btn-next")');
+      okTitles.push(await evalJS('return (document.querySelector(".feedback-card strong")||{}).textContent||"";'));
+      if (k === 0) await clickNext();
+      if (k === 0) check(await evalJS('return window.__JP_TEST__.runtime.session.idx === 1 && !document.querySelector(".story-banner");'), 'narasi misi hanya tampil di soal pertama');
+      if (k > 0) await clickNext();
+    }
+    check(new Set(okTitles).size >= 2 && okTitles.every(t => OK_PREFIX.some(p => t.indexOf(p) === 0)), 'pujian bervariasi antar soal benar', okTitles);
+    // game susun angka (band B, tier 2 → 4 kartu)
+    await waitFor('document.querySelector(".game--sort")');
+    await sleep(200);
+    let gi = await evalJS('return { slots:document.querySelectorAll(".sort-slot").length, pool:document.querySelectorAll(".sort-pool .sort-tile").length, filled:document.querySelectorAll(".sort-slot.is-filled").length, hint:(document.querySelector(".game-hint")||{}).textContent||"" };');
+    check(gi.slots === 4 && gi.pool === 4 && gi.filled === 0 && gi.hint.indexOf('Seret') >= 0, 'game susun angka: 4 kotak kosong + 4 kartu di deretan pilihan + petunjuk', gi);
+    ov = await overflow();
+    check(ov.sw <= ov.iw, 'game susun tanpa overflow horizontal', ov);
+    await shot('d-game-sort');
+    await evalJS('document.querySelector(".sort-pool .sort-tile[data-idx=\\"0\\"]").click(); return true;');
+    await sleep(120);
+    check(await evalJS('return document.querySelectorAll(".sort-tile.is-picked").length === 1 && document.querySelectorAll(".sort-slot.is-filled").length === 0;'), 'ketuk kartu angka → kartu tersorot (terpilih)');
+    await evalJS('document.querySelector(".sort-slot[data-slot=\\"0\\"]").click(); return true;');
+    await sleep(120);
+    check(await evalJS('return !!document.querySelector(".sort-slot[data-slot=\\"0\\"] .sort-tile[data-idx=\\"0\\"]") && document.querySelectorAll(".sort-pool .sort-tile").length === 3;'), 'ketuk kotak urutan → kartu terpasang di kotak 1');
+    await evalJS('document.querySelector(".sort-slot[data-slot=\\"0\\"] .sort-tile").click(); return true;');
+    await sleep(120);
+    check(await evalJS('return document.querySelectorAll(".sort-slot.is-filled").length === 0 && document.querySelectorAll(".sort-pool .sort-tile").length === 4;'), 'ketuk kartu yang sudah terpasang → kembali ke deretan pilihan');
+    // seret nyata dengan mouse (pointer events)
+    const dpos = await evalJS('var t=document.querySelector(".sort-pool .sort-tile[data-idx=\\"1\\"]"); var sl=document.querySelector(".sort-slot[data-slot=\\"2\\"]"); if(!t||!sl) return null; var a=t.getBoundingClientRect(), b=sl.getBoundingClientRect(); return { x1:a.left+a.width/2, y1:a.top+a.height/2, x2:b.left+b.width/2, y2:b.top+b.height/2 };');
+    if (dpos) {
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: dpos.x1, y: dpos.y1 });
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: dpos.x1, y: dpos.y1, button: 'left', clickCount: 1 });
+      for (let s = 1; s <= 8; s++) {
+        await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: dpos.x1 + (dpos.x2 - dpos.x1) * s / 8, y: dpos.y1 + (dpos.y2 - dpos.y1) * s / 8, button: 'left', buttons: 1 });
+        await sleep(20);
+      }
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: dpos.x2, y: dpos.y2, button: 'left', clickCount: 1 });
+      await sleep(320);
+    }
+    check(!!dpos && await evalJS('return !!document.querySelector(".sort-slot[data-slot=\\"2\\"] .sort-tile[data-idx=\\"1\\"]");'), 'seret kartu angka ke kotak urutan (pointer drag) → kartu terpasang', dpos);
+    await shot('d-game-sort-dragging');
+    // lengkapi dengan susunan salah (tukar posisi 1 & 2)
+    await evalJS('var put=function(t,s){ document.querySelector(".sort-pool .sort-tile[data-idx=\\""+t+"\\"]").click(); document.querySelector(".sort-slot[data-slot=\\""+s+"\\"]").click(); }; put(0,0); put(2,1); put(3,3); return true;');
+    await waitFor('document.getElementById("btn-next")');
+    await sleep(180);
+    const sfb = await evalJS('var f=document.querySelector(".feedback-card"); return { no:f.classList.contains("is-no"), title:f.querySelector("strong").textContent, line:(f.querySelector(".fb-answer")||{}).textContent||"", ok:document.querySelectorAll(".sort-slot.is-ok").length, wrong:document.querySelectorAll(".sort-slot.is-wrong").length, locked:document.querySelectorAll("#game-area button:not([disabled])").length };');
+    check(sfb.no && WRONG_PREFIX.some(p => sfb.title.indexOf(p) === 0) && sfb.line.indexOf('Urutan yang benar') === 0 && sfb.ok === 2 && sfb.wrong === 2 && sfb.locked === 0, 'susunan salah: 2 kotak benar hijau, 2 salah merah, baris "Urutan yang benar" tampil, kartu terkunci', sfb);
+    await shot('d-game-sort-wrong');
+    await clickNext();
+    await answerRest(4, true);
+    await waitFor('document.querySelector(".screen--result")');
+    const sres = await evalJS('return { stars:document.querySelectorAll(".stars-big .star.is-on").length, score:document.querySelector(".result-score").textContent, sticker:(document.querySelector(".sticker-banner")||{}).textContent||"" };');
+    check(sres.stars === 2 && sres.score.indexOf('7') >= 0 && sres.sticker.indexOf('Stiker baru') >= 0 && sres.sticker.indexOf('Ahli Hitung Cepat') >= 0, 'hasil 7/8 → 2 bintang + banner stiker baru (🧮 Ahli Hitung Cepat)', sres);
+    await shot('d-result-sticker');
+    await evalJS('document.querySelector("[data-action=result-continue]").click(); return true;');
+    await waitFor('document.querySelector(".screen--world")');
+    await evalJS('document.querySelector("[data-action=home]").click(); return true;');
+    await waitFor('document.querySelector(".screen--home")');
+    await sleep(200);
+    check(await evalJS('var a=document.querySelector(".album-card"); return !!a && a.textContent.indexOf("Album Stiker") >= 0 && a.textContent.indexOf("4/15 stiker") >= 0;'), 'beranda: kartu Album Stiker 4/15 stiker');
+    await shot('d-home-features2');
+    await evalJS('document.querySelector(".album-card").click(); return true;');
+    await waitFor('document.querySelector(".screen--album")');
+    check(await evalJS('return location.hash === "#/stiker";'), 'klik kartu album → rute #/stiker');
+    const alb = await evalJS('var ss=[].slice.call(document.querySelectorAll(".sticker")); return { n:ss.length, locked:ss.filter(function(s){return s.classList.contains("is-locked");}).length, owned:ss.filter(function(s){return !s.classList.contains("is-locked");}).map(function(s){return s.getAttribute("data-id")+":"+s.querySelector(".sticker__name").textContent;}), count:(document.querySelector(".stars-total")||{}).textContent||"" };');
+    check(alb.n === 15 && alb.locked === 11 && alb.owned.indexOf('numbers-1:Jurus Angka Pertama') >= 0 && alb.owned.indexOf('numbers-2:Ahli Hitung Cepat') >= 0 && alb.owned.indexOf('language-1:Sahabat Huruf') >= 0 && alb.count.indexOf('4/15') >= 0, 'album: 15 stiker, 4 terbuka (Angka 1–3 + Hutan Kata 1), 11 terkunci', alb);
+    ov = await overflow();
+    check(ov.sw <= ov.iw, 'album stiker tanpa overflow horizontal', ov);
+    await shot('d-album');
+    await evalJS('document.querySelector(".sticker[data-id=\\"numbers-1\\"]").click(); return true;');
+    await sleep(120);
+    check(await evalJS('return document.querySelector(".sticker[data-id=\\"numbers-1\\"]").classList.contains("is-pop");'), 'ketuk stiker terbuka → animasi pop');
+    await evalJS('document.querySelector(".sticker[data-id=\\"science-1\\"]").click(); return true;');
+    await sleep(120);
+    check(await evalJS('return document.querySelector(".sticker[data-id=\\"science-1\\"]").classList.contains("is-shake");'), 'ketuk stiker terkunci → bergetar (tetap terkunci)');
+    // mobile: album & kartu beranda
+    await setViewport(390, 844, true);
+    await evalJS('window.__JP_TEST__.handleRoute(); return true;');
+    await sleep(300);
+    ov = await overflow();
+    check(ov.sw <= ov.iw, 'mobile: album stiker tanpa overflow', ov);
+    await shot('m-album');
+    await evalJS('document.querySelector("[data-action=home]").click(); return true;');
+    await waitFor('document.querySelector(".screen--home")');
+    await sleep(300);
+    const mfeat = await evalJS('var f=document.querySelector(".home-features").getBoundingClientRect(); var d=document.querySelector(".daily-card").getBoundingClientRect(); var s=document.querySelector(".squad-card").getBoundingClientRect(); var a=document.querySelector(".album-card").getBoundingClientRect(); return { dailyFull: Math.abs(d.width - f.width) < 2, pairRow: Math.abs(s.top - a.top) < 2, sw:document.documentElement.scrollWidth, iw:window.innerWidth };');
+    check(mfeat.dailyFull && mfeat.pairRow && mfeat.sw <= mfeat.iw, 'mobile: Tantangan Harian satu baris penuh, Kartu Jagoan & Album berdampingan, tanpa overflow', mfeat);
+    await shot('m-home-features2');
+    // misi Hutan Kata: narasi + game cocokkan gambar-nama (band B)
+    await evalJS('window.__JP_TEST__.go("#/misi/language/1"); return true;');
+    await waitFor('document.querySelector(".battle-bar")');
+    await sleep(250);
+    nInfo = await evalJS('return { hash:location.hash, story:(document.querySelector(".story-banner")||{}).textContent||"", band:window.__JP_TEST__.runtime.session.band, idx:window.__JP_TEST__.runtime.session.idx };');
+    check(nInfo.hash === '#/misi/language/1' && nInfo.band === 'B' && nInfo.idx === 0 && nInfo.story.indexOf('Hantu Huruf') >= 0 && nInfo.story.indexOf('Hutan Kata') >= 0, 'misi Hutan Kata: narasi misi menyebut Hantu Huruf & Hutan Kata', nInfo.story);
+    await shot('m-story');
+    for (let k = 0; k < 3; k++) { await answerCurrentCorrect(); await clickNext(); }
+    await waitFor('document.querySelector(".game--match")');
+    await sleep(200);
+    gi = await evalJS('return { left:document.querySelectorAll(".match-col--left .match-item").length, right:document.querySelectorAll(".match-col--right .match-item").length, linked:document.querySelectorAll(".match-item.is-linked").length, hint:(document.querySelector(".game-hint")||{}).textContent||"" };');
+    check(gi.left === 3 && gi.right === 3 && gi.linked === 0 && gi.hint.indexOf('Ketuk') >= 0, 'game cocokkan: 3 kartu kiri, 3 kartu kanan, belum ada pasangan, petunjuk tampil', gi);
+    ov = await overflow();
+    check(ov.sw <= ov.iw, 'game cocokkan tanpa overflow horizontal', ov);
+    await shot('m-game-match');
+    await evalJS('document.querySelector(".match-item[data-action=\\"match-left\\"][data-i=\\"0\\"]").click(); return true;');
+    await sleep(120);
+    check(await evalJS('return document.querySelector(".match-item[data-action=\\"match-left\\"][data-i=\\"0\\"]").classList.contains("is-picked");'), 'ketuk kartu kiri → kartu tersorot');
+    await evalJS('document.querySelector(".match-item[data-action=\\"match-right\\"][data-p=\\"0\\"]").click(); return true;');
+    await sleep(150);
+    check(await evalJS('return document.querySelectorAll(".match-item.is-linked").length === 2;'), 'ketuk pasangannya di kanan → dua kartu terhubung');
+    await evalJS('document.querySelector(".match-item[data-action=\\"match-left\\"][data-i=\\"0\\"]").click(); return true;');
+    await sleep(150);
+    check(await evalJS('return document.querySelectorAll(".match-item.is-linked").length === 0 && document.querySelector(".match-item[data-action=\\"match-left\\"][data-i=\\"0\\"]").classList.contains("is-picked");'), 'ketuk kartu kiri yang terhubung → tautan dilepas & kartu terpilih lagi');
+    // pasangkan semua secara salah: 0↔1, 1↔0 (salah), 2↔2 (benar)
+    await evalJS('document.querySelector(".match-item[data-action=\\"match-right\\"][data-p=\\"1\\"]").click(); return true;');
+    await sleep(150);
+    await evalJS('var L=function(i){document.querySelector(".match-item[data-action=\\"match-left\\"][data-i=\\""+i+"\\"]").click();}; var R=function(p){document.querySelector(".match-item[data-action=\\"match-right\\"][data-p=\\""+p+"\\"]").click();}; L(1); R(0); return true;');
+    await sleep(150);
+    await evalJS('var L=function(i){document.querySelector(".match-item[data-action=\\"match-left\\"][data-i=\\""+i+"\\"]").click();}; var R=function(p){document.querySelector(".match-item[data-action=\\"match-right\\"][data-p=\\""+p+"\\"]").click();}; L(2); R(2); return true;');
+    await waitFor('document.getElementById("btn-next")');
+    await sleep(180);
+    const mfb = await evalJS('var f=document.querySelector(".feedback-card"); return { no:f.classList.contains("is-no"), title:f.querySelector("strong").textContent, line:(f.querySelector(".fb-answer")||{}).textContent||"", ok:document.querySelectorAll(".match-item.is-ok").length, wrong:document.querySelectorAll(".match-item.is-wrong").length, locked:document.querySelectorAll("#game-area button:not([disabled])").length };');
+    check(mfb.no && WRONG_PREFIX.some(p => mfb.title.indexOf(p) === 0) && mfb.line.indexOf('Pasangan yang benar') === 0 && mfb.ok === 2 && mfb.wrong === 4 && mfb.locked === 0, 'cocokkan salah: 1 pasangan hijau, 2 pasangan merah, baris "Pasangan yang benar" tampil', mfb);
+    await shot('m-game-match-wrong');
 
     console.log('\n== Ringkasan error konsol ==');
     const errFilter = s => !/favicon|Autoplay|speechSynthesis|not-allowed/i.test(s) && !(/^\[log\] Access to manifest at 'file:/.test(s) || /Failed to load resource: net::ERR_FAILED file:.*manifest\.webmanifest/.test(s));
