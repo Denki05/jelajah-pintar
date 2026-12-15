@@ -1,0 +1,45 @@
+#!/bin/sh
+# .githooks/pre-commit
+# Otomatis menaikkan versi CACHE di sw.js setiap kali file aplikasi ikut di-commit,
+# supaya PWA yang sudah terpasang di laptop/HP mengambil versi terbaru.
+# Aktifkan sekali per komputer:  git config core.hooksPath .githooks
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+cd "$root" || exit 0
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+changed=$(printf '%s\n' "$staged" | grep -E '^(index\.html$|manifest\.webmanifest$|css/|js/|assets/|fonts/)' || true)
+if [ -z "$changed" ]; then
+  exit 0
+fi
+
+if [ ! -f sw.js ]; then
+  echo "[pre-commit] sw.js tidak ditemukan; versi cache tidak diubah." >&2
+  exit 0
+fi
+
+if command -v node >/dev/null 2>&1; then
+  node -e '
+const fs = require("fs");
+const file = "sw.js";
+const src = fs.readFileSync(file, "utf8");
+const m = src.match(/jelajah-pintar-v(\d+)/);
+if (!m) {
+  console.error("[pre-commit] Pola CACHE jelajah-pintar-v<angka> tidak ditemukan di sw.js.");
+  process.exit(0);
+}
+const next = "jelajah-pintar-v" + (Number(m[1]) + 1);
+fs.writeFileSync(file, src.replace(m[0], next));
+console.log("[pre-commit] File aplikasi berubah -> CACHE di sw.js: " + m[0] + " -> " + next);
+'
+else
+  cur=$(grep -oE 'jelajah-pintar-v[0-9]+' sw.js | head -n 1 | sed 's/jelajah-pintar-v//')
+  if [ -n "$cur" ]; then
+    next=$((cur + 1))
+    sed -i "s/jelajah-pintar-v$cur/jelajah-pintar-v$next/" sw.js
+    echo "[pre-commit] File aplikasi berubah -> CACHE di sw.js: jelajah-pintar-v$cur -> jelajah-pintar-v$next"
+  fi
+fi
+
+git add sw.js
+exit 0

@@ -55,6 +55,7 @@ Semua materi dalam Bahasa Indonesia, satu-satunya halaman yang perlu di-host ada
 index.html                 Halaman tunggal (SPA)
 manifest.webmanifest       Metadata PWA (nama, ikon, warna)
 sw.js                      Service worker untuk mode offline
+.githooks/pre-commit       Hook git: naikkan versi cache sw.js otomatis saat file aplikasi di-commit
 css/styles.css             Semua gaya tampilan
 js/app.js                  Logika aplikasi (rute, sesi, timer, suara, konfeti, orang tua)
 js/content/core.js         Mesin soal, registry generator, builder visual (SVG bentuk, dll.)
@@ -173,5 +174,5 @@ Tips untuk orang tua: pasang di HP khusus anak atau mode "layar utama" agar ikon
 - **Data tersimpan per browser/perangkat.** Membuka dari browser lain atau HP lain akan mulai dari profil kosong. Membersihkan data browser menghapus progres. Belum ada sinkronisasi antarperangkat.
 - **Jam dihitung dari jam perangkat**; jika tanggal perangkat diubah, reset harian waktu bermain mengikuti tanggal perangkat.
 - Gerbang orang tua (perkalian 1 angka) berfungsi mencegah anak kecil masuk, bukan sistem keamanan sungguhan.
-- Jika nanti mengubah file aplikasi (CSS/JS/HTML) dan sudah di-deploy, **naikkan versi cache** di baris pertama `sw.js` (`const CACHE = 'jelajah-pintar-v1'` → `v2`, dst.) agar perangkat yang sudah memasang aplikasi mengambil versi baru.
+- **Memperbarui aplikasi setelah online (otomatis):** hook git `.githooks/pre-commit` menaikkan versi `CACHE` di `sw.js` (mis. `jelajah-pintar-v1` → `v2`) setiap kali commit menyertakan perubahan pada `index.html`, `manifest.webmanifest`, `css/`, `js/`, `assets/`, atau `fonts/`, lalu ikut men-stage `sw.js`. Commit yang hanya mengubah README/tests tidak menaikkan versi. Aktifkan sekali per komputer dengan `git config core.hooksPath .githooks`; setelah itu cukup `git add .`, `git commit -m "..."`, `git push`. Tanpa hook (mis. clone baru sebelum dikonfigurasi), naikkan `CACHE` di baris pertama `sw.js` secara manual. Jika menambah file aset baru yang harus tersedia offline, daftarkan juga path-nya di array `ASSETS` pada `sw.js`.
 - Lisensi font: Fredoka & Nunito berlisensi SIL Open Font License — file lisensi ada di `fonts/` dan menyertakannya saat deploy adalah praktik yang benar.
