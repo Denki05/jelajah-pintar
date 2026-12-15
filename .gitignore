@@ -1,0 +1,5 @@
+# hanya untuk pengembangan lokal — tidak perlu ikut ke GitHub Pages
+tests/shots/
+vibe_images/
+node_modules/
+*.log
