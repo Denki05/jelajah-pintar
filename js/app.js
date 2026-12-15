@@ -390,38 +390,84 @@
 
   /* ---------- speech ---------- */
   var idVoice = null;
+  var speakingNow = null;
+  var speechUnlocked = false;
+  function scoreVoice(v) {
+    var name = String(v.name || '').toLowerCase();
+    var lang = String(v.lang || '').toLowerCase();
+    if (!/^id([-_]|$)/.test(lang)) return -1;
+    var sc = 10;
+    if (/natural|neural/.test(name)) sc += 8;
+    if (/google/.test(name)) sc += 6;
+    if (/gadis|female|wanita|perempuan/.test(name)) sc += 3;
+    if (/online/.test(name)) sc += 2;
+    if (/espeak|festival|compact|e-\d/.test(name)) sc -= 6;
+    if (v.localService) sc += 1;
+    return sc;
+  }
   function loadVoices() {
     try {
       if (!('speechSynthesis' in window)) return;
       var vs = window.speechSynthesis.getVoices() || [];
-      idVoice = vs.find(function (v) { return /^id([-_]|$)/i.test(v.lang); }) || null;
+      var best = null, bestScore = -1;
+      vs.forEach(function (v) {
+        var sc = scoreVoice(v);
+        if (sc > bestScore) { bestScore = sc; best = v; }
+      });
+      if (bestScore < 0) {
+        vs.forEach(function (v) {
+          if (/^ms([-_]|$)/i.test(v.lang) && bestScore < 0) { best = v; bestScore = 0; }
+        });
+      }
+      idVoice = bestScore >= 0 ? best : null;
+    } catch (e) { /* abaikan */ }
+  }
+  function unlockSpeech() {
+    if (speechUnlocked || !('speechSynthesis' in window)) return;
+    speechUnlocked = true;
+    try {
+      var u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      u.lang = 'id-ID';
+      window.speechSynthesis.speak(u);
     } catch (e) { /* abaikan */ }
   }
   loadVoices();
   if ('speechSynthesis' in window) {
     try { window.speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch (e) { /* abaikan */ }
+    try { window.speechSynthesis.getVoices(); } catch (e) { /* abaikan */ }
   }
+  document.addEventListener('pointerdown', unlockSpeech, { passive: true });
+  document.addEventListener('keydown', unlockSpeech);
   function speak(text, force) {
     if (!text) return;
     if (!force && !state.settings.voice) return;
     try {
       if (!('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
+      var synth = window.speechSynthesis;
+      if (!idVoice) loadVoices();
+      var wasBusy = synth.speaking || synth.pending;
+      synth.cancel();
       var u = new SpeechSynthesisUtterance(String(text));
-      u.lang = 'id-ID';
+      u.lang = idVoice ? idVoice.lang : 'id-ID';
       if (idVoice) u.voice = idVoice;
-      u.rate = 0.95;
-      u.pitch = 1.05;
-      window.speechSynthesis.speak(u);
+      u.rate = 0.92;
+      u.pitch = 1.04;
+      u.volume = 1;
+      speakingNow = u;
+      var start = function () { try { synth.speak(u); } catch (e) { /* abaikan */ } };
+      if (wasBusy) window.setTimeout(start, 90); else start();
     } catch (e) { /* abaikan */ }
   }
   function stopSpeech() {
+    speakingNow = null;
     try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) { /* abaikan */ }
   }
   function autoSpeakBand(band) { return band === 'A' || band === 'B'; }
 
   /* ---------- sound effects ---------- */
   var actx = null;
+  var sfxBus = null;
   function sfx(name) {
     if (!state.settings.sound) return;
     try {
@@ -431,6 +477,13 @@
       if (actx.state === 'suspended') {
         var pr = actx.resume();
         if (pr && pr.catch) pr.catch(function () { /* belum ada izin audio */ });
+      }
+      if (!sfxBus) {
+        sfxBus = actx.createBiquadFilter();
+        sfxBus.type = 'lowpass';
+        sfxBus.frequency.value = 2400;
+        sfxBus.Q.value = 0.5;
+        sfxBus.connect(actx.destination);
       }
       var seqs = {
         click: [[620, 0, 0.05]],
@@ -443,13 +496,14 @@
       seq.forEach(function (s) {
         var o = actx.createOscillator();
         var g = actx.createGain();
-        o.type = name === 'wrong' ? 'sine' : 'triangle';
+        o.type = 'sine';
         o.frequency.value = s[0];
         var t = t0 + s[1];
+        var peak = name === 'wrong' ? 0.1 : (name === 'win' ? 0.12 : 0.11);
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(name === 'wrong' ? 0.12 : 0.16, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(peak, t + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0001, t + s[2]);
-        o.connect(g); g.connect(actx.destination);
+        o.connect(g); g.connect(sfxBus);
         o.start(t); o.stop(t + s[2] + 0.03);
       });
     } catch (e) { /* abaikan */ }

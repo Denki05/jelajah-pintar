@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE = 'jelajah-pintar-v2';
+const CACHE = 'jelajah-pintar-v3';
 const ASSETS = [
   './',
   './index.html',
